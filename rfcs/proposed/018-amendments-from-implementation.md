@@ -46,7 +46,7 @@ start.
 | 9 | The reasons of a failed update (RFC 015) | One more: `install_failed` | **Accept.** §1.7 |
 | 10 | The daemon verifies the image (ENK-UPD-003) | The root side verifies it a second time from a copy the daemon cannot reach | **Accept**; RFC 019 extends it |
 | 11 | What a device profile declares (ENK-TIER-002) | Also an `update` block: the free memory an installation needs and how long it takes | **Accept.** §1.8 |
-| 12 | Packages come from the project's pinned mirror (ENK-BUILD-008) | They are read from OpenWrt's download tree by the path and hash the lock names | **Accept for building; the mirror remains due before anything is published.** §1.9 |
+| 12 | Packages come from the project's pinned mirror (ENK-BUILD-008) | They are read from OpenWrt's download tree by the path and hash the lock names | **Revert.** The download tree changed under the lock in 2026-12. §1.9 |
 | 13 | One guide in every language of the UI (ENK-INST-001) | English only; Japanese is a future plan (owner, 2026-11-27) | **Accept.** §1.10 |
 | 14 | The setup network's name ends with four characters of the label address (ENK-OWN-004) | The name is `Enkrnett Setup XXXX` | **Accept**, with §2.6 |
 | 15 | The Japanese sentence of `update.failed.wrong_baseline` (RFC 017 §5.6) | Corrected in the catalogue: the RFC's sentence used a word its own list forbids | **Accept.** §1.11 |
@@ -137,13 +137,23 @@ nothing changed.
 **ENK-TIER-002** gains: *…and, for updates, the free memory an installation needs and the time
 it takes on that device.*
 
-### 1.9 Where packages come from (row 12)
+### 1.9 Where packages come from (row 12): reverted
 
-**ENK-BUILD-008, new text.** When a release is built, every OpenWrt package shall be the file
-that the lock names by path and by hash; nothing shall be resolved from a live feed index at
-build time. Before a release is published, the project shall hold its own copy of every such
-file, so that the release can be rebuilt and its sources offered (ENK-BUILD-012) whatever the
-upstream tree keeps. *Verification:* CI configuration; release checklist.
+The deviation assumed that a release's download tree stands still. It does not. On 2026-12-17
+OpenWrt rebuilt the package directories under `releases/25.12.5/` for 25.12.7: of the 317 files
+the lock of 0.3.0 names, 50 are gone, and at least one was replaced by other bytes under the
+same name and version. The hash check did what it is for and stopped the build; since
+2026-12-28 the `images` job of CI fails for this reason, and release 0.3.0 can be rebuilt only
+from the copy a workstation happened to keep (`docs/src/contributors/upstream-watch.md`).
+
+**ENK-BUILD-008 stays as accepted, and gains:** *The project shall hold its own copy of every
+file a lock names, from the commit that changes the lock. Every build, in CI and for a release,
+shall read the packages from that copy, by path and by hash. The copy belonging to a lock is
+kept for as long as a release built from it can be installed, or must be offered as source
+(ENK-BUILD-012).* *Verification:* CI configuration; one build with the upstream tree
+unreachable.
+
+Where the copy lives is open question 3.
 
 ### 1.10 The guides (row 13)
 
@@ -346,8 +356,8 @@ but ENK-MGMT-008, which waits for measurement M-1 and is deferred by the owner.
 
 ## Consequences
 
-- The specification and the code agree again, except where §1 says *Revert* and §4 hands a
-  subject on; those are listed in the open-requirements register until they are built.
+- The specification and the code agree again, except where §1 says *Revert* (rows 7 and 12) and
+  §4 hands a subject on; those are listed in the open-requirements register until they are built.
 - Three work packages may start: `018 / corrections` (§1.4, §1.7, §2), `011 / transactions`
   (§1.6 step 1) and, behind RFC 019 and 020, `002 / separation`.
 - The API changes in three places before anyone outside depends on it: `validating` goes,
@@ -371,3 +381,4 @@ but ENK-MGMT-008, which waits for measurement M-1 and is deferred by the owner.
 |---|---|---|
 | 1 | Do the measurement scripts and raw outputs enter the repository beside the reports (§3.3)? | No: they are experiments, and the handoff of RFC 006 kept them outside on purpose. The pages say where they are |
 | 2 | The limit of §2.1 allows a download as slow as 32 KiB per second. Is that the right floor for the venues in mind? | Yes for now; the usability test (M-7) on a real line may correct it |
+| 3 | Where does the project's copy of the locked packages live (§1.9)? It holds OpenWrt's binary packages, so whoever serves it distributes them. | The owner's decision. The build scripts already read a copy laid out like the download tree when `ENKRNETT_MIRROR` names it, so any host that serves files will do |

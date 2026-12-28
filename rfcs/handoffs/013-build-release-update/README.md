@@ -12,7 +12,7 @@ own here. A package is written `013 / name`.
 
 | Package | For release | Content | State |
 |---|---|---|---|
-| [`013 / ci-and-build-gates`](./ci-and-build-gates/implementation-handoff.md) | 0.3.1 | The gates of CI; a build that does not depend on its host; a release gate that can fail; third-party notices | **Ready.** Written 2026-12-28 against commit `cd1089f` |
+| [`013 / ci-and-build-gates`](./ci-and-build-gates/implementation-handoff.md) | 0.3.1 | The gates of CI; a build that does not depend on its host; a release gate that can fail; third-party notices | **Written, held.** Written 2026-12-28 against commit `cd1089f`. Since that day the `images` job of `ci` fails for a cause outside the repository: OpenWrt changed the package tree the lock reads (`docs/src/contributors/upstream-watch.md`). The package asks for green workflows at every step, so it starts when the owner has decided how the build gets its packages |
 
 ## Rules for every package
 

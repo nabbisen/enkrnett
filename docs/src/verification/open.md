@@ -6,8 +6,10 @@ which are not, in one place, so that nothing is open without being listed. It is
 architect: a row leaves in the commit that closes it, and a row arrives in the commit that finds
 it.
 
-**State.** After the review of the project at 0.3.0 (2026-12-28). Nothing has been published
-for operators, and no release key exists, so no installed device is affected by any row.
+**State.** After the review of the project at 0.3.0 (2026-12-28). The trunk's `ci` workflow is
+red since that day for a cause outside the repository (the row of ENK-BUILD-008 below). Nothing
+has been published for operators, and no release key exists, so no installed device is affected
+by any row.
 
 A requirement that is due is in one of three states (the roadmap's rule 3 for every release):
 verified by the method its table names; verified by another means, stated in the traceability
@@ -76,6 +78,7 @@ not catch the case. The work packages add the test that does.
 | Requirement | What is not met | Corrected by |
 |---|---|---|
 | The purpose of ENK-BUILD-010 | Two builds on one host are identical, as required. But the image carries two details of the host that builds it (the mode of the root directory; a backup file left by the patch step), and no job looks inside a built image | Package `013 / ci-and-build-gates` |
+| ENK-BUILD-008 | The build reads the locked packages from OpenWrt's download tree, which changed under the lock in 2026-12: the lock of 0.3.0 can no longer be fetched, and the `images` job of `ci` fails since 2026-12-28 | RFC 018 §1.9; the project's own copy, whose place is the owner's decision |
 | ENK-BUILD-007 | Some inputs are named by tag, by date or by "latest", not by hash | Package `013 / ci-and-build-gates` |
 | Chapter 14, rule 1 | The traceability gate counts any file that names an identifier, and passes requirements that are open | RFC 018 §3.1; package `013 / ci-and-build-gates` |
 | — (maintenance) | The lock names OpenWrt 25.12.5; 25.12.6 and 25.12.7 fix components the image contains | Package `005 / baseline-25-12-7` |

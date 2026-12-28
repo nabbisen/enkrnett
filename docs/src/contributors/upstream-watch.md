@@ -12,6 +12,7 @@ trigger, the release cycle of `ROADMAP.md` says what follows.
 
 | Source | What to look for | Concerns |
 |---|---|---|
+| The download tree of the locked release: whether every file a lock names is still there with the same bytes | A changed or missing file. The tree of a release is not fixed: see the record of 2026-12-28 | The project's own copy of the locked files (ENK-BUILD-008) |
 | OpenWrt release notes of the baseline's series, and the `openwrt-announce` list | A new point release; a change of the support policy; the first release candidate of the next major release | The lock (`openwrt/lock/`); the baseline policy (chapter 5 §5.3) |
 | GitHub Security Advisories of `openwrt/openwrt` | An advisory on a component the image contains. The image's components are the package locks, `openwrt/lock/packages/*.json` | A patch release |
 | The history of `wifi-scripts` on the baseline's branch (`ap.uc`, `hostapd.uc`) | A change near the carried patch; whether the upstream fix has arrived | `openwrt/patches/`: the patch's removal condition |
@@ -44,6 +45,20 @@ that something was reported, and reading it is still done here.
 ## 4. Record
 
 Newest first. An entry says what was read, what was found, and what fired.
+
+### 2026-12-28 — the `images` job fails on an unchanged lock
+
+**Read.** The log of the failed `ci` run on commit `7a2ad73`, a commit that changed documents
+only; then, by HTTP header, every one of the 317 package files the locks name under
+`downloads.openwrt.org/releases/25.12.5/`, and four of them by hash.
+
+| # | Found | Means | Fires |
+|---|---|---|---|
+| 1 | On 2026-12-17, and again on 2026-12-24 and 25, the package directories `packages/mipsel_24kc/base` and `packages/x86_64/base` under `releases/25.12.5/` were rebuilt. 50 of the 317 locked files are gone (404): the packages 25.12.7 raised, among them busybox, dnsmasq, procd, hostapd, mbedtls, uclient, ucode. 73 carry a new date; of four checked by hash, three are the same bytes and one, `apk-mbedtls-3.0.5-r3.apk`, is another file under the same name and version | A release's package tree is not fixed. The lock of 0.3.0 cannot be fetched from upstream any more | ENK-BUILD-008 as accepted (the project's own copy) is needed now, not at publication: RFC 018 §1.9 |
+| 2 | The hash check of the lock stopped the build at the first changed file | The lock did what it is for: nothing unlocked entered an image | — |
+| 3 | `ci` was last green on 2026-11-27 with a cache of those files; the cache has since expired. `vm` is still green, which with 27 of its files gone upstream can only be its cache, kept alive by the weekly run (inferred) | `ci` fails on every push until the build reads a copy the project holds, or the lock moves. `vm` will follow when its cache goes | The order of the first two work packages: the owner's decision |
+| 4 | The target directories (`targets/…`: Image Builder, SDK, their `sha256sums`) are unchanged since 2026-06 | The archives of the lock still fetch | — |
+| 5 | A complete copy of the 317 files, each verified against the lock, exists on the maintainer's workstation and has been set aside | 0.3.0 can still be rebuilt, from that copy only | It becomes the first content of the project's copy |
 
 ### 2026-12-28 — the review at 0.3.0
 

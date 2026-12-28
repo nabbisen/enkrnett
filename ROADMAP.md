@@ -4,6 +4,10 @@
 (2026-12-28) found it sound in its architecture and not yet fit to be installed on a router with
 people at it. The order below puts the corrections first; the owner authorized it on 2026-12-28.
 Nothing has been published for operators, and no release key exists.
+**Trunk.** `vm` is green. `ci` is red since 2026-12-28 in its `images` job, for a cause outside the
+repository: OpenWrt changed the package tree that the lock of 0.3.0 reads
+(`docs/src/contributors/upstream-watch.md`). How the build gets its packages, and whether the
+baseline move goes first, is with the owner.
 **Updated.** 2026-12-28
 
 An order of work, not a calendar. Nothing here carries a date, a duration or a time limit: each
@@ -55,8 +59,8 @@ when it is handed back.
 
 | Order | Package | For | Content | Size | State |
 |---|---|---|---|---|---|
-| 1 | `013 / ci-and-build-gates` | 0.3.1 | Dependency audits, pinned inputs and run-time limits in CI; a build that gives the same image on any host, and a check that looks inside the image; the traceability gate with three states; third-party notices | M | Written; waits for the development team |
-| 2 | `005 / baseline-25-12-7` | 0.3.1 | The lock moved to OpenWrt 25.12.7; the carried patch refreshed; the VM chain and the platform-dependent measurement rows run again | M | Written; after package 1 |
+| 1 | `013 / ci-and-build-gates` | 0.3.1 | Dependency audits, pinned inputs and run-time limits in CI; a build that gives the same image on any host, and a check that looks inside the image; the traceability gate with three states; third-party notices | M | Written; held (see *Trunk* above) |
+| 2 | `005 / baseline-25-12-7` | 0.3.1 | The lock moved to OpenWrt 25.12.7; the carried patch refreshed; the VM chain and the platform-dependent measurement rows run again | M | Written; held (see *Trunk* above) |
 | 3 | `018 / corrections` | 0.3.2 | The corrections of RFC 018 in the daemon and the model, the setup session first | L | To be written when RFC 018 is accepted |
 | 4 | `011 / transactions` | 0.3.2 | Recovery; the health check as ENK-CFG-007 states it | L | To be written when RFC 018 is accepted |
 | 5 | `019 / root-side` | 0.3.3 | As RFC 019 decides | L | After RFC 019 |
