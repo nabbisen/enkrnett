@@ -5,6 +5,20 @@ decisions is in `rfcs/`.
 
 ## Unreleased
 
+Towards 0.3.1, *Maintenance* (ROADMAP). No code has changed since 0.3.0.
+
+- The roadmap is rewritten as an order of work after the review of the project at 0.3.0: four
+  releases inside M3 (0.3.1 to 0.3.4) before the device work, and the first baseline upgrade as
+  a milestone of its own.
+- RFC 018, *Amendments from implementation, 0.1.0 to 0.3.0*, is proposed. It settles every
+  deviation the three releases recorded.
+- New pages: the open-requirements register (`docs/src/verification/open.md`) and the upstream
+  watch (`docs/src/contributors/upstream-watch.md`).
+- The release procedure asks for both workflows green on the commit to be tagged, an upstream
+  reading per release, and a rebuild on a second host before anything is signed.
+- RFC 001 and RFC 009 are in `rfcs/done/`. Work packages for the development team begin under
+  `rfcs/handoffs/`: `013 / ci-and-build-gates` and `005 / baseline-25-12-7`.
+
 ## 0.3.0 (2026-11-27)
 
 The wrap of milestone M3, *Installable* (ROADMAP), on top of 0.2.0: signed updates installed from

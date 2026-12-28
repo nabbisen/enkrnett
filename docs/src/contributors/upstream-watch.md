@@ -1,0 +1,67 @@
+# Upstream watch
+
+Enkrnett is built on things it does not control: OpenWrt and the components of its image, the
+Rust crates, the npm packages, the tools of the build. This page says what is read, on which
+occasions, and keeps a record of each reading. It exists because between 0.1.0 and 0.3.0 nothing
+did this, and the baseline fell two point releases behind without anyone being told.
+
+A reading produces no release by itself. It produces an entry here; if the entry names a
+trigger, the release cycle of `ROADMAP.md` says what follows.
+
+## 1. What is read
+
+| Source | What to look for | Concerns |
+|---|---|---|
+| OpenWrt release notes of the baseline's series, and the `openwrt-announce` list | A new point release; a change of the support policy; the first release candidate of the next major release | The lock (`openwrt/lock/`); the baseline policy (chapter 5 §5.3) |
+| GitHub Security Advisories of `openwrt/openwrt` | An advisory on a component the image contains. The image's components are the package locks, `openwrt/lock/packages/*.json` | A patch release |
+| The history of `wifi-scripts` on the baseline's branch (`ap.uc`, `hostapd.uc`) | A change near the carried patch; whether the upstream fix has arrived | `openwrt/patches/`: the patch's removal condition |
+| hostapd's security page | Advisories on AP mode, OWE, SAE, PMF | The Wi-Fi threats of the threat model (chapter 12) |
+| The RustSec database, through `cargo audit` on `Cargo.lock` | An advisory or a yanked crate; then whether the affected code is reachable in the daemon | The daemon |
+| The npm advisory database, through `npm audit` in `ui/` and `tests/browser/` | The same, for what ends up in the bundle and for the tools | The UI |
+| The release notes of the pinned build tools: the Rust toolchain, Node, mdBook, the runner image, the actions | A change that alters what CI builds | `ci.yml`, `vm.yml` |
+
+The two audits also run as a CI job once package `013 / ci-and-build-gates` is in; the job tells
+that something was reported, and reading it is still done here.
+
+## 2. On which occasions
+
+| Occasion | Who |
+|---|---|
+| Before a work package is written | The architect |
+| Before a tag is proposed: the release needs an entry of its own (rule 9 of the release cycle) | The architect |
+| When the owner or the architect meets an OpenWrt announcement | Whoever met it |
+
+## 3. What fires
+
+| Found | Follows |
+|---|---|
+| A point release, or an advisory, that fixes a security flaw in a component the image contains | A patch release, next in the order of work |
+| An advisory that is reachable in Enkrnett's own code | A patch release, next in the order of work |
+| The first release candidate of OpenWrt's next major release | RFC 023 and the port; the owner places it |
+| A change near the carried patch | The patch is re-read with the next move of the lock |
+| Anything else | Recorded; nothing follows |
+
+## 4. Record
+
+Newest first. An entry says what was read, what was found, and what fired.
+
+### 2026-12-28 — the review at 0.3.0
+
+**Read.** OpenWrt release notes 25.12.6 and 25.12.7; `openwrt-announce`; the advisories of
+`openwrt/openwrt`; the download tree of 25.12.7; `cargo audit`; `npm audit`; the workflows. The
+OpenWrt wiki refuses automated readers, and nothing below rests on it.
+
+| # | Found | Means | Fires |
+|---|---|---|---|
+| 1 | The support policy changed (announcement of 2026-12-08): a major release is supported until the next major release is published, one series at a time. The next is expected early in 2027 | The baseline 25.12 loses security support on the day the next major release is published. Chapter 5 §5.3 and the release checklist's baseline item describe the old policy | RFC 021 |
+| 2 | 25.12.6 (2026-10-18) and 25.12.7 (2026-12-20) exist. The lock names 25.12.5 | Two point releases behind | Package `005 / baseline-25-12-7` |
+| 3 | 25.12.6: `sae` and `sae-mixed` no longer offer GCMP-256 and SAE-EXT-KEY by default, because 25.12.0 to 25.12.5 failed to connect some current clients | The management Wi-Fi is `sae-mixed`. On 25.12.5 a current phone may fail to join it, which is a step of setup | The same package: checked with the simulated stations |
+| 4 | 25.12.6 and 25.12.7 changed `ap.uc` in about eleven commits. No sign that the upstream fix behind the carried patch reached the 25.12 branch (first page of the history only) | The carried patch must be applied and verified again | The same package |
+| 5 | 25.12.7 fixes two procd advisories (GHSA-prm4-4v9v-r56r; GHSA-mj72-jhc6-x82j) | Enkrnett's own permission list grants no `hotplug` object, but the image runs the components the advisories name | The same package |
+| 6 | 25.12.7, hostapd: a client could be disconnected despite PMF through frames addressed to a network on another radio of the same device | Weakens what PMF gives on a dual-radio device, which both Tier 1 candidates are | The same package |
+| 7 | 25.12.7: fixes in dnsmasq, in busybox's DHCP client, in `ustream-ssl`; mbedtls 3.6.8 | All are in the image; `ustream-ssl` carries the update check | The same package |
+| 8 | 25.12.7: `uclient-fetch` can again download from hosts that send large response headers | The provisional address of the release index is on such a host and has never been fetched by the device's own downloader | The same package: one fetch of the real address on the VM |
+| 9 | 25.12.7 fixes a critical flaw in `uhttpd` | Not in Enkrnett's images. It concerns an expert install on a stock system | Nothing; noted for the expert guide |
+| 10 | `cargo audit` fails: three advisories on `serde_json` 1.0.154; `serde` 1.0.229 is yanked | Not reachable in the daemon: the affected feature is off and no request is parsed into the affected type. The versions still move, so that the audit is clean when it becomes a gate | Package `013 / ci-and-build-gates`, last step |
+| 11 | `npm audit`: nothing reported | — | Nothing |
+| 12 | The workspace declares Rust 1.85 as its minimum; the code needs 1.88. Actions are named by tag, the runner by "latest" | A declared minimum that is not true; a trunk that can turn red with no change in the repository | Package `013 / ci-and-build-gates` |

@@ -13,8 +13,13 @@ operator. The design is `docs/src/design/build.md` §7 and `release.md`; this pa
 
 ## 1. Before the tag
 
-1. Every requirement allocated to the release is verified by the method the book names (checklist
-   item 1): `python3 tests/traceability.py --release VERSION` passes.
+1. Every requirement allocated to the release is in one of three states (checklist item 1):
+   verified by the method the book names; verified by another means, which the traceability
+   table states; or open and deferred by the owner, listed with the record of that decision in
+   [Open requirements](../verification/open.md). `python3 tests/traceability.py --release
+   VERSION` passes, and the register has no row in its first group that the release was to close.
+   Until package `013 / ci-and-build-gates` is in, the script counts any file that names an
+   identifier, so the register is read by hand.
 2. The version is written in four places and must agree: `Cargo.toml` (`[workspace.package]`),
    `openwrt/package/enkrnett/Makefile` (`PKG_VERSION`), `ui/package.json`,
    `tests/browser/package.json`. `openwrt/release-assemble.sh` refuses to assemble when they do not.
@@ -34,7 +39,13 @@ operator. The design is `docs/src/design/build.md` §7 and `release.md`; this pa
    (`crates/enkrnettd/tests/fixtures/stored/<previous>/`, ENK-BASE-005); the test
    `stored_data.rs` fails when a release page has no fixture.
 6. `CHANGELOG.md`, the release page `docs/src/releases/VERSION.md`, the threat model and the
-   guides are current (items 3, 4, 8).
+   guides are current (items 3, 4, 8). The release page has *Open* and *Deviations*.
+7. The [upstream watch](./upstream-watch.md) has an entry made for this release. A trigger it
+   found is in the release, or is named on the release page as the next patch.
+8. An installed system of the previous release reaches this one with owner, key and settings
+   kept, on the VM (`tests/vm/update-install.sh`; ENK-BASE-006).
+9. Both workflows, `ci` and `vm`, are green **on the commit to be tagged**, and the release page
+   records the two runs. A tag is never proposed on another commit than the one they ran on.
 
 ## 2. What CI builds on the release commit
 
@@ -64,7 +75,9 @@ exercised end to end on every push, on the test vehicle.
 
 ## 3. Rebuilding elsewhere
 
-Anyone with the repository at the tag can rebuild and compare against CI's hashes:
+Anyone with the repository at the tag can rebuild and compare against CI's hashes. Before
+anything is signed, a maintainer does: the images rebuilt on a second host give the same
+`SHA256SUMS` as CI's, or the release is not signed.
 
 ```sh
 openwrt/build-mips.sh --package --twice                    # the daemon and the .apk
@@ -118,7 +131,8 @@ then nothing can be published that a device would accept.
    the images were bit-identical between the two builds (ENK-BUILD-010), the figures of chapter 8,
    and what is open.
 3. The tag `VERSION` (no prefix, ENK-RLS-001) is made on the owner's authorization at the commit
-   CI built.
+   CI built (§1 item 9). In the same commit as the release page, every RFC that the release
+   completes moves to `rfcs/done/` (the rule is in `rfcs/README.md`).
 4. After the tag: the stored-data fixture of this release is made for the next one
    (`crates/enkrnettd/tests/fixtures/stored/README.md` says how).
 

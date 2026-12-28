@@ -35,6 +35,7 @@
 
 - [Verification](./verification/index.md)
   - [Traceability](./verification/traceability.md)
+  - [Open requirements](./verification/open.md)
   - [Milestone M1](./verification/m1.md)
   - [Milestone M2](./verification/m2.md)
   - [Milestone M3](./verification/m3.md)
@@ -50,6 +51,7 @@
 
 - [Building and testing](./contributors/building-and-testing.md)
 - [Releasing](./contributors/releasing.md)
+- [Upstream watch](./contributors/upstream-watch.md)
 - [Daemon internal design (M1 stage 1)](./design/daemon.md)
 - [UI internal design (M1 stage 2)](./design/ui.md)
 - [Build for the device (M1 stage 3; the release build, M3 stage 3)](./design/build.md)
