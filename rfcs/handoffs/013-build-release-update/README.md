@@ -1,0 +1,36 @@
+# Handoff — RFC 013 Build, release, update, and upgrade
+
+**Entry point.** Start here.
+**RFC.** [`013-build-release-update`](../../accepted/013-build-release-update.md)
+**State.** Follows the RFC: accepted on 2026-10-31. Work may start.
+
+## What this folder is
+
+The work packages that carry out RFC 013. A work package is one task for the development team:
+what to build, how it is accepted, and the form of its report. Each package has a folder of its
+own here. A package is written `013 / name`.
+
+| Package | For release | Content | State |
+|---|---|---|---|
+| [`013 / ci-and-build-gates`](./ci-and-build-gates/implementation-handoff.md) | 0.3.1 | The gates of CI; a build that does not depend on its host; a release gate that can fail; third-party notices | **Ready.** Written 2026-12-28 against commit `cd1089f` |
+
+## Rules for every package
+
+| # | Rule |
+|---|---|
+| 1 | The RFC decides; the package says how. Where the two disagree, or where the work shows that the RFC is wrong, stop that step and report it. The RFC is corrected first. |
+| 2 | The package names the commit it was written against. If the files it names have changed since, say so in the report before starting. |
+| 3 | Every step leaves the trunk working: all tests pass, both workflows are green. |
+| 4 | A new check is shown to fail before it is trusted: the report says how it was made to fail, once. |
+| 5 | What is met beside the task, and is not part of it, is reported and not fixed: a defect, a document that says what the code does not, a requirement that reads two ways. |
+| 6 | Operator-facing words are those of [RFC 001](../../done/001-scope-people-vocabulary.md) §4 as amended. No new sentence reaches a screen through a package that is not about screens. |
+| 7 | The package is finished when its acceptance checklist is met and its report is handed back. The architect reviews it then, not at the end of the release. |
+
+## Read first
+
+| Order | Document | Why |
+|---|---|---|
+| 1 | [RFC 013](../../accepted/013-build-release-update.md) | What a release is, the lock, the build, the update |
+| 2 | Specification chapter 11 (`docs/src/specification/11-build-release-update.md`) and chapter 14 | The requirements as they stand after RFC 016 |
+| 3 | `docs/src/contributors/building-and-testing.md`, `releasing.md` | How the build and the release are run today |
+| 4 | `docs/src/design/build.md` | Why the build is as it is |

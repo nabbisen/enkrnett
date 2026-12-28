@@ -19,7 +19,9 @@ index change in the same commit. A folder is created when its first file arrives
 
 ## Proposed
 
-None.
+| ID | Title | Proposed | Asks |
+|---|---|---|---|
+| 018 | [Amendments from implementation, 0.1.0 to 0.3.0](./proposed/018-amendments-from-implementation.md) | 2026-12-28 | The owner's acceptance. Settles every deviation recorded by releases 0.1.0 to 0.3.0 and the requirement changes from the review at 0.3.0 |
 
 ## Accepted
 
@@ -28,13 +30,13 @@ None.
 | 002 | [Network topology and separation](./accepted/002-network-topology-and-separation.md) | 2026-09-29 | — |
 | 003 | [Management channel and UI delivery](./accepted/003-management-channel-and-ui-delivery.md) | 2026-09-29 | — |
 | 004 | [Ownership, credentials, and authorization](./accepted/004-ownership-credentials-authorization.md) | 2026-09-29 | — |
-| 005 | [Devices, OpenWrt baseline, and installation](./accepted/005-devices-baseline-installation.md) | 2026-09-29 | — |
+| 005 | [Devices, OpenWrt baseline, and installation](./accepted/005-devices-baseline-installation.md) | 2026-09-29 |[Handoff](./handoffs/005-devices-baseline-installation/README.md) |
 | 006 | [Feasibility measurements](./accepted/006-feasibility-measurements.md) | 2026-09-29 | [Handoff](./handoffs/006-feasibility-measurements/README.md) |
 | 007 | [Threat model](./accepted/007-threat-model.md) | 2026-09-30 | — |
 | 010 | [Footprint budgets](./accepted/010-footprint-budgets.md) | 2026-10-29 | — |
 | 011 | [Configuration model and transactions](./accepted/011-configuration-model-and-transactions.md) | 2026-10-29 | — |
 | 012 | [Guest network modes and protection status](./accepted/012-owe-modes-and-status.md) | 2026-10-29 | — |
-| 013 | [Build, release, update, and upgrade](./accepted/013-build-release-update.md) | 2026-10-31 | — |
+| 013 | [Build, release, update, and upgrade](./accepted/013-build-release-update.md) | 2026-10-31 |[Handoff](./handoffs/013-build-release-update/README.md) |
 | 014 | [Platform findings that Enkrnett must handle itself](./accepted/014-platform-findings-carried.md) | 2026-10-31 | — |
 | 015 | [Management API](./accepted/015-management-api.md) | 2026-10-31 | — |
 | 017 | [Operator UI](./accepted/017-operator-ui.md) | 2026-10-31 | — |
@@ -66,5 +68,10 @@ Not yet written. A number is assigned when the file is created.
 
 | Subject | Depends on | State |
 |---|---|---|
+| 019 The boundary between the daemon's user and root | RFC 018 | Next to be written |
+| 020 The image's base configuration and first boot | Written together with 019 | Next to be written |
+| 021 Baseline policy and release rules | — | After 019 and 020 |
+| 022 Operator UI corrections | RFC 019 and 020 accepted | After 021 |
+| 023 Port to the next baseline | The first release candidate of OpenWrt's next major release | At that event |
 | Automatic updates (option C of D-11) | RFC 013; a failure analysis for unattended devices | Later |
 | Site controller for several access points | A later milestone | Later |
