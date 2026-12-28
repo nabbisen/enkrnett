@@ -1,6 +1,6 @@
 # RFC 001 — Scope, people, and vocabulary
 
-**Status.** Accepted (2026-09-29)
+**Status.** Implemented (0.1.0). Accepted 2026-09-29. Due at 1.0.0: ENK-SCOPE-003, ENK-SCOPE-005.
 **Tracks.** What Enkrnett is, whom it serves, the words it uses, and how its specifications are
 written. Startup decisions D-01 and D-02.
 **Touches.** Every document; the structure of `docs/src/`; requirement identifiers.
@@ -148,7 +148,7 @@ term has one fixed translation per language, kept in `docs/src/`.
 
 | Place | Holds | Normative |
 |---|---|---|
-| `rfcs/` | Decisions and their design. Lifecycle per [RFC 000](../done/000-rfc-lifecycle-policy.md), 5-folder variant. | Yes, once accepted |
+| `rfcs/` | Decisions and their design. Lifecycle per [RFC 000](./000-rfc-lifecycle-policy.md), 5-folder variant. | Yes, once accepted |
 | `rfcs/handoffs/NNN-slug/` | How to carry out an RFC: implementation, test, and other tasks such as release preparation. | No. A handoff never overrides its RFC. |
 | `docs/src/` | The current documentation, including the consolidated specification. mdBook. | The specification chapters, yes. They restate accepted RFCs. |
 | `ROADMAP.md` | Milestones and order of work. | No |

@@ -9,8 +9,8 @@ GAP-070 (no UI design existed).
 the browser harness; the guides (which reuse these sentences); RFC 001 §4 (display forms, see
 Consequences); RFC 011 §8 (one sentence).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md) as amended by
-[RFC 009](./009-vocabulary-amendment-operator-words.md) and
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md) as amended by
+[RFC 009](../done/009-vocabulary-amendment-operator-words.md) and
 [RFC 016](../done/016-amendments-review-001-015.md). The API the UI speaks is
 [RFC 015](./015-management-api.md). Delivery and request security:
 [RFC 003](./003-management-channel-and-ui-delivery.md). The claim:

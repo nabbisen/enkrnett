@@ -7,7 +7,7 @@ Round 2 decisions.
 
 Handoff: [`../handoffs/006-feasibility-measurements/`](../handoffs/006-feasibility-measurements/README.md)
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md).
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md).
 
 ## Summary
 

@@ -9,8 +9,8 @@ the browser harness; the consolidated specification; RFC 004 §7 and RFC 011 ENK
 (amended, see Consequences).
 **Amended by.** RFC 016 (`connection.security`; 10 minutes; `stale_index`); RFC 017 (open question 2: NFC in the UI).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md) as amended by
-[RFC 009](./009-vocabulary-amendment-operator-words.md). Channel and request security:
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md) as amended by
+[RFC 009](../done/009-vocabulary-amendment-operator-words.md). Channel and request security:
 [RFC 003](./003-management-channel-and-ui-delivery.md). States, sessions, and
 authorization: [RFC 004](./004-ownership-credentials-authorization.md). Configuration
 and transactions: [RFC 011](./011-configuration-model-and-transactions.md). Guest modes

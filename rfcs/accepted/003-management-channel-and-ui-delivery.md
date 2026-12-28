@@ -6,7 +6,7 @@ decision D-05.
 **Touches.** The daemon (HTTP service); the UI build; the hosted project site; operator guides.
 **Amended by.** RFC 007 (ENK-SEC-013 to 016); RFC 015 (open question 2).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md). Networks are defined in
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md). Networks are defined in
 [RFC 002](./002-network-topology-and-separation.md).
 
 ## Summary

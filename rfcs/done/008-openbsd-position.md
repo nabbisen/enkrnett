@@ -5,7 +5,7 @@
 **Touches.** Nothing in the first release. The RFC on build, release, and update; a later RFC on
 a site controller.
 
-Terms are defined in [RFC 001](../accepted/001-scope-people-vocabulary.md).
+Terms are defined in [RFC 001](./001-scope-people-vocabulary.md).
 
 ## Summary
 

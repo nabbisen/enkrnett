@@ -10,8 +10,8 @@ owner on 2026-10-29; RFC 005 ENK-BASE-003 to 007; RFC 008 (infrastructure platfo
 flow, first boot after an update); the management UI; the project's hosting.
 **Amended by.** RFC 016 (ENK-UPD-001 transport; ENK-UPD-009 downgrade protection; ENK-RLS-006 sequence).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md) as amended by
-[RFC 009](./009-vocabulary-amendment-operator-words.md). Devices and tiers:
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md) as amended by
+[RFC 009](../done/009-vocabulary-amendment-operator-words.md). Devices and tiers:
 [RFC 005](./005-devices-baseline-installation.md). Budgets:
 [RFC 010](./010-footprint-budgets.md). Transactions:
 [RFC 011](./011-configuration-model-and-transactions.md).

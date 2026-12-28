@@ -6,8 +6,8 @@
 **Touches.** RFC 001, 002, 004, 005, 007, 010, 011, 012, 013, 015. Identifiers keep their
 numbers; new requirements continue each area's numbering.
 
-Terms are defined in [RFC 001](../accepted/001-scope-people-vocabulary.md) as amended by
-[RFC 009](../accepted/009-vocabulary-amendment-operator-words.md) and by this RFC.
+Terms are defined in [RFC 001](./001-scope-people-vocabulary.md) as amended by
+[RFC 009](./009-vocabulary-amendment-operator-words.md) and by this RFC.
 
 ## Summary
 

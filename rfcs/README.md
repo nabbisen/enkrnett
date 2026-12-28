@@ -25,14 +25,12 @@ None.
 
 | ID | Title | Accepted | Handoff |
 |---|---|---|---|
-| 001 | [Scope, people, and vocabulary](./accepted/001-scope-people-vocabulary.md) | 2026-09-29 | — |
 | 002 | [Network topology and separation](./accepted/002-network-topology-and-separation.md) | 2026-09-29 | — |
 | 003 | [Management channel and UI delivery](./accepted/003-management-channel-and-ui-delivery.md) | 2026-09-29 | — |
 | 004 | [Ownership, credentials, and authorization](./accepted/004-ownership-credentials-authorization.md) | 2026-09-29 | — |
 | 005 | [Devices, OpenWrt baseline, and installation](./accepted/005-devices-baseline-installation.md) | 2026-09-29 | — |
 | 006 | [Feasibility measurements](./accepted/006-feasibility-measurements.md) | 2026-09-29 | [Handoff](./handoffs/006-feasibility-measurements/README.md) |
 | 007 | [Threat model](./accepted/007-threat-model.md) | 2026-09-30 | — |
-| 009 | [Vocabulary amendment: Erase, Restart, and operator-facing words](./accepted/009-vocabulary-amendment-operator-words.md) | 2026-10-29 | — |
 | 010 | [Footprint budgets](./accepted/010-footprint-budgets.md) | 2026-10-29 | — |
 | 011 | [Configuration model and transactions](./accepted/011-configuration-model-and-transactions.md) | 2026-10-29 | — |
 | 012 | [Guest network modes and protection status](./accepted/012-owe-modes-and-status.md) | 2026-10-29 | — |
@@ -43,13 +41,19 @@ None.
 
 ## Implemented
 
-An RFC moves here when its work has shipped on `main` (RFC 000). Accepted RFCs whose requirements
-need the daemon, the UI, or a device stay in `accepted/` until the release that meets them.
+An RFC moves here in the release commit in which no requirement it owns, and that is due, is
+failing or unbuilt (owner's decision D-18, 2026-12-28). A requirement that waits for something
+outside the repository, such as a device or a legal answer, does not hold an RFC back once the
+owner has deferred it on the record; the Status line then names it. Which RFC owns a requirement
+is the `RFC` column of the requirement tables. An RFC that is already here and is later found to
+have a failing requirement stays here; the next amendment RFC carries the correction.
 
 | ID | Title | Shipped in |
 |---|---|---|
 | 000 | [RFC lifecycle policy](./done/000-rfc-lifecycle-policy.md) | Adopted at project start |
+| 001 | [Scope, people, and vocabulary](./done/001-scope-people-vocabulary.md) | 0.1.0 (accepted 2026-09-29; moved 2026-12-28) |
 | 008 | [Where OpenBSD fits](./done/008-openbsd-position.md) | main, 2026-10-31 (decision recorded; applied in RFC 013 §6) |
+| 009 | [Vocabulary amendment: Erase, Restart, and operator-facing words](./done/009-vocabulary-amendment-operator-words.md) | 0.1.0 (accepted 2026-10-29; moved 2026-12-28) |
 | 016 | [Amendments from the review of RFC 001 to 015](./done/016-amendments-review-001-015.md) | main, 2026-10-31 (pointer notes and consolidated specification) |
 
 ## Archive

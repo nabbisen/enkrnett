@@ -14,7 +14,7 @@ product code.
 | Order | Document | Why |
 |---|---|---|
 | 1 | [RFC 006](../../accepted/006-feasibility-measurements.md) | The questions, the rules, the thresholds |
-| 2 | [RFC 001](../../accepted/001-scope-people-vocabulary.md) §4 | The vocabulary. Use these words in reports. |
+| 2 | [RFC 001](../../done/001-scope-people-vocabulary.md) §4 | The vocabulary. Use these words in reports. |
 | 3 | [RFC 002](../../accepted/002-network-topology-and-separation.md) | What M-3, M-4, M-8 configure and test |
 | 4 | [RFC 003](../../accepted/003-management-channel-and-ui-delivery.md) | What M-1 tests |
 | 5 | [RFC 005](../../accepted/005-devices-baseline-installation.md) §7 | Candidate devices |

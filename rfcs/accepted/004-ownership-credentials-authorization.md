@@ -7,7 +7,7 @@ ownership ends. Startup decisions D-06 and D-07.
 device profiles (button, light); operator guides.
 **Amended by.** RFC 007 (ENK-OWN-022); RFC 009 (Reset → Erase); RFC 015 (greeting; how a key replacement becomes final); RFC 016 (step 5; 600 s; label address; *settings*).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md). Networks are defined in
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md). Networks are defined in
 [RFC 002](./002-network-topology-and-separation.md). The channel is defined in
 [RFC 003](./003-management-channel-and-ui-delivery.md).
 

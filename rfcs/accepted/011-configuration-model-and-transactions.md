@@ -7,8 +7,8 @@ M-5, RFC 005 open question 3 (the gap analysis proposed it as "ENK-REL-006"; tha
 (ubusd ACL, file ownership); the management API (apply, confirm); the management UI.
 **Amended by.** RFC 015 (what counts as confirmation); RFC 016 (ENK-CFG-008: no country, 600 s; §3 `enk_setup`; §8); RFC 017 (§8 `not_confirmed` sentence; Japanese wording).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md) as amended by
-[RFC 009](./009-vocabulary-amendment-operator-words.md). Networks:
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md) as amended by
+[RFC 009](../done/009-vocabulary-amendment-operator-words.md). Networks:
 [RFC 002](./002-network-topology-and-separation.md). Ownership:
 [RFC 004](./004-ownership-credentials-authorization.md).
 

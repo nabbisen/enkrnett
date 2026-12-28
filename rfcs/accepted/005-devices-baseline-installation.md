@@ -8,7 +8,7 @@ and D-16.
 flow (country).
 **Amended by.** RFC 016 (ENK-TIER-002: the label address; *settings*).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md).
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md).
 
 ## Summary
 

@@ -6,7 +6,7 @@
 checklist; CI.
 **Amended by.** RFC 016 (ENK-FOOT-013 wording).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md) and
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md) and
 [RFC 005](./005-devices-baseline-installation.md) (device classes and tiers).
 
 ## Summary

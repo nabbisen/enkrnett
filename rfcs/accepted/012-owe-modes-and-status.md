@@ -7,8 +7,8 @@ proposed ENK-OWE-007 / ENK-GUEST-001 of the gap analysis.
 the guest notice; the OWE policy in the firmware.
 **Amended by.** RFC 016 (§4 gains a last paragraph); RFC 017 (Japanese wording, open question 1).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md) as amended by
-[RFC 009](./009-vocabulary-amendment-operator-words.md). Facts about OWE are in the gap analysis
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md) as amended by
+[RFC 009](../done/009-vocabulary-amendment-operator-words.md). Facts about OWE are in the gap analysis
 ledger (F-OWE-01 to 13) and in measurement M-6.
 
 ## Summary

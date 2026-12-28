@@ -7,7 +7,7 @@ Startup decisions D-03 and D-04.
 configuration model; status shown in the management UI; operator guides.
 **Amended by.** RFC 007 (ENK-HARD-008); RFC 016 (ENK-TOPO-006; ENK-HARD-006; open question 1).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md).
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md).
 
 ## Summary
 

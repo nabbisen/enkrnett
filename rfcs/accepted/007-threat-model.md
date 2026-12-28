@@ -5,7 +5,7 @@
 **Touches.** RFC 002, 003, 004 (adds six requirements); test plans; the release checklist.
 **Amended by.** RFC 016 (controls of threats 23, 37, 38, 39, 41; threats 43, 44; R-14; open questions).
 
-Terms are defined in [RFC 001](./001-scope-people-vocabulary.md).
+Terms are defined in [RFC 001](../done/001-scope-people-vocabulary.md).
 
 ## Summary
 
