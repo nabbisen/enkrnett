@@ -46,6 +46,21 @@ that something was reported, and reading it is still done here.
 
 Newest first. An entry says what was read, what was found, and what fired.
 
+### 2026-12-29 — what the package tree of a point release is
+
+**Read.** The listing of `downloads.openwrt.org/releases/`; the feed indexes of
+`mipsel_24kc/base` and `mipsel_24kc/packages` at three addresses, compared by hash; the dates of
+the target trees of 25.12.5, 25.12.6 and 25.12.7; the six archives of `openwrt/lock/inputs.json`
+against upstream's `sha256sums`; the versions in the package locks.
+
+| # | Found | Means | Fires |
+|---|---|---|---|
+| 1 | `releases/25.12.5/packages/`, `releases/25.12.7/packages/` and `releases/packages-25.12/` serve the same indexes, byte for byte | A point release has no package tree of its own. The series has one feed. Row 1 of the entry below called this a rebuild of 25.12.5's directories; it is the feed moving, as it is meant to | Any lock without the project's own copy of its files stops being fetchable when the feed next moves |
+| 2 | The feed moves between point releases as well: its index was last changed on 2026-12-23, three days after 25.12.7's target tree; and the lock of 0.3.0, made on 2026-11-27, holds packages whose version is dated 2026-11-02, after 25.12.6 | Moving the lock to a newer point release does not make it last | The copy comes before package `005 / baseline-25-12-7`, not after |
+| 3 | Of the 317 locked files, 194 are target files of 25.12.5 (kernel modules, target packages; unchanged upstream since 2026-06) and 123 are base packages from the series feed as it was on the lock day | An image of 0.3.0 is 25.12.5 in its kernel and target files and "25.12, as read on 2026-11-27" in its base packages. Supported by OpenWrt: its Image Builder does the same | The documents that say 25.12.5 of the whole image are corrected with the lock's next change |
+| 4 | The package locks record the revision of the 25.12.5 tag as the source of their packages. At least 14 packages of each image carry a version dated 2026-07 to 2026-11 and cannot have been built from it | The source record that the offer of ENK-BUILD-012 is made from is wrong for those packages. Nothing has been published, so no offer has gone out wrong | The register; corrected before anything is published |
+| 5 | A build reads six archives besides the packages (three Image Builders, three SDKs; 33 to 285 MB each), from upstream only. All six still match the lock. One, the SDK of `ramips/mt76x8`, is named by the lock and read by no script | The project's own copy has to hold the archives too; four of them are larger than a Git repository on GitHub accepts in one file | RFC 018 §1.9 |
+
 ### 2026-12-28 — the `images` job fails on an unchanged lock
 
 **Read.** The log of the failed `ci` run on commit `7a2ad73`, a commit that changed documents

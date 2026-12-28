@@ -139,12 +139,21 @@ it takes on that device.*
 
 ### 1.9 Where packages come from (row 12): reverted
 
-The deviation assumed that a release's download tree stands still. It does not. On 2026-12-17
-OpenWrt rebuilt the package directories under `releases/25.12.5/` for 25.12.7: of the 317 files
-the lock of 0.3.0 names, 50 are gone, and at least one was replaced by other bytes under the
-same name and version. The hash check did what it is for and stopped the build; since
+The deviation assumed that a release's download tree stands still. It does not, and not by
+accident: the package directories under `releases/25.12.5/`, under `releases/25.12.7/` and
+`releases/packages-25.12/` are one directory, the feed of the series, and it moves with every
+point release and between them. Of the 317 files the lock of 0.3.0 names, 123 come from that
+feed. Since 2026-12-17, 50 of them are gone, and at least one was replaced by other bytes under
+the same name and version. The hash check did what it is for and stopped the build; since
 2026-12-28 the `images` job of CI fails for this reason, and release 0.3.0 can be rebuilt only
-from the copy a workstation happened to keep (`docs/src/contributors/upstream-watch.md`).
+from the copy a workstation happened to keep (`docs/src/contributors/upstream-watch.md`, the
+entries of 2026-12-28 and 2026-12-29).
+
+Two more things follow from the same fact. A build reads six archives besides the packages, the
+Image Builders and SDKs, from upstream only; the copy must hold them as well. And the revision
+the lock records for the offer of source (ENK-BUILD-012) is the tag's, which did not build at
+least 14 of the base packages of each image; the record is to be made from the packages
+themselves, before anything is published.
 
 **ENK-BUILD-008 stays as accepted, and gains:** *The project shall hold its own copy of every
 file a lock names, from the commit that changes the lock. Every build, in CI and for a release,
@@ -381,4 +390,4 @@ but ENK-MGMT-008, which waits for measurement M-1 and is deferred by the owner.
 |---|---|---|
 | 1 | Do the measurement scripts and raw outputs enter the repository beside the reports (§3.3)? | No: they are experiments, and the handoff of RFC 006 kept them outside on purpose. The pages say where they are |
 | 2 | The limit of §2.1 allows a download as slow as 32 KiB per second. Is that the right floor for the venues in mind? | Yes for now; the usability test (M-7) on a real line may correct it |
-| 3 | Where does the project's copy of the locked packages live (§1.9)? It holds OpenWrt's binary packages, so whoever serves it distributes them. | The owner's decision. The build scripts already read a copy laid out like the download tree when `ENKRNETT_MIRROR` names it, so any host that serves files will do |
+| 3 | Where does the project's copy of the locked files live, and how is it addressed (§1.9)? It holds OpenWrt's binary packages, so whoever serves it distributes them. | The owner's decision (D-25). Before the owner: a store addressed by the hash of each file, not by its path, holding the archives as well as the packages, read by every build and with no fallback to upstream. §1.9 is rewritten to the decision |
