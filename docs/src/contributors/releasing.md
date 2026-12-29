@@ -41,7 +41,9 @@ operator. The design is `docs/src/design/build.md` §7 and `release.md`; this pa
      check asks of a build host, and takes a long while. It stops at anything the record would
      not be true of. A package that states no licence needs its notice first:
      `openwrt/lock/notices/<package>.txt`, the text word for word, and its entry in
-     `notices.json`, both written by a person who has read the conditions.
+     `notices.json`. The project's owner decides, from the conditions, that the package may be
+     passed on and which files of its source archive are the notice; no tool decides that. The
+     text is taken out of the archive unchanged, and the tool compares it byte for byte.
 4. The carried patches are reviewed for removal (checklist item 8): each header names its upstream
    commit and removal condition. A patch that no longer applies to the locked package stops the
    image build with that message.

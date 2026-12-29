@@ -14,7 +14,7 @@
 | `lock/inputs.json` | The pinned inputs: SDK and Image Builder URLs with SHA-256 per target, the release's download tree, the Rust nightly, Node, the squashfs settings, the budgets, where the other locks are (ENK-BUILD-007) |
 | `lock/packages/` | One package lock per profile (`lock-packages.sh`) |
 | `lock/source.json` | Every source file of what the store holds, with its SHA-256 (`lock-source.sh`); no build reads them |
-| `lock/notices/`, `lock/notices.json` | For each package that states no licence, its notice, word for word, and the archive and files it was read from; written by a person |
+| `lock/notices/`, `lock/notices.json` | For each package that states no licence, its notice, word for word, and the archive and files it was read from, written from the project owner's decision that the package may be passed on |
 | `package/enkrnett/` | The OpenWrt package: Makefile, `procd` init script, `ubusd` ACL, UCI config, first-boot script |
 | `profiles/<device>/profile.json` | Device profiles (chapter 5); schema and rules in `enkrnett_model::profile` |
 | `patches/` | Carried fixes, each with its upstream reference and removal condition (ENK-REPO-002); the first is commit 1789118599 for Transition Mode (ENK-CFG-004), arriving with M2 |
