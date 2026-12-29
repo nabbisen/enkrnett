@@ -11,7 +11,7 @@ reason; it is not marked met.
 | # | Check |
 |---|---|
 | 1 | The report follows [report-template.md](./report-template.md) and names the commit of every step. |
-| 2 | The workflows are in the state the handoff's table gives; the report names the runs. `vm` was never red through this package. From the push that brings steps 2 and 3 to `main`, `ci` and `vm` are green on the last commit of every step. |
+| 2 | The workflows are in the state the handoff's table gives; the report names the runs. `vm` was never red through this package. From the push that brings steps 2, 2a and 3 to `main`, `ci` and `vm` are green on the last commit of every step. |
 | 3 | No `name`, `version` or `sha256` of any lock entry changed, from the first commit to the last. The report shows the comparison. |
 | 4 | The daemon built by the `mips` job has the same hash and the same figure, 300 KiB, throughout. |
 | 5 | No test was removed or weakened. Every new check was made to fail once, and the report says how. |
@@ -31,11 +31,20 @@ reason; it is not marked met.
 | 1 | `check` passes for the three existing locks against a directory of the 318 files. |
 | 2 | Every entry of `packages` and of `from_image_builder` in the three locks has `origin` and `license`, read from the package file. Where a package states no licence the field is `null`, and the report lists those packages. |
 | 2 | `read_on` is 2026-11-26. `source` has the branch, the point release's revision, and the bound for the feed's packages; the report says which commit the bound is, how it was found, and whether it equals the handoff's cross-check. |
-| 2 | `source-offer.md` no longer says that the packages were built from the tag. It has the table of every package and the part for the archives. Its OpenWrt part and the store's `SOURCE-OFFER.md` come from one function. The last section is word for word today's text, in one place, with the two words changed for the store. |
+| 2 | The document about the source no longer says that the packages were built from the tag. It has the table of every package and the part for the archives, and one function makes it for a release and for the store. |
 | 2 | `publish` refuses a published release or a tag of that name, and a draft of that name without `--resume`. It creates a draft, uploads, checks every asset of the draft against the lock, and only then publishes, not marked as latest. |
 | 2 | `publish --resume` keeps what is right, replaces an asset that is incomplete or wrong, and stops on an asset it does not know. Nothing of a published release is touched by any path of the script. |
-| 2 | Shown once by hand on the scratch repository: a whole run, a refused second run, an interrupted run that went on. The report says what the host did (a draft and its tag; downloading a draft's assets; whether the published release could still be changed) and that the scratch repository may be deleted. |
-| Hand-over | `store.sh check ADDRESS` passes, run by the team, before steps 2 and 3 reach `main`. |
+| 2 | Shown once by hand on the scratch repository: a whole run, a refused second run, an interrupted run that went on, and one attempt each to add a file to the published release and to delete one. The report says what the host did (a draft and its tag; downloading a draft's assets; whether the published release could still be changed) and that the scratch repository may be deleted. |
+| 2a | The figures of the source set were reported before anything else of the step was handed back: files, bytes, the largest file, the number of files of the lock against the host's limit, and how long `check` takes on the directory. None of the four stops was met, or the step stopped there and said so. |
+| 2a | `openwrt/lock/source.json` names two trees, the three records of each target and every source archive, each with its SHA-256. A second run of the tool wrote the same file. Every file it names is in the store directory, and `check` passes on it. |
+| 2a | A tree archive made a second time has the same SHA-256, and unpacks to the tree of its commit: shown. `version.buildinfo` of each target states the lock's `target_revision`. |
+| 2a | Every source archive was fetched by OpenWrt's own download, which checked it against its recipe; the tool has no fetch of its own for them. The report lists any archive no recipe gave a SHA-256 for: expected none. |
+| 2a | For every locked package of the feed, the version its recipe states in the bound's tree equals the version of the locked file: the report has the comparison, package by package. A difference stops the tool: shown with a fixture. |
+| 2a | Each of the three packages that state no licence has its notice, byte for byte the named files of the source archive of the locked version, and an entry in `notices.json`. The report quotes the lines of `WHENCE` that were followed. One changed byte stops the tool: shown. |
+| 2a | `SOURCE.md` and a release's `source.md` have the fixed words of [source-document.md](./source-document.md) and are made by one function. Neither contains "offer", a number of years, a medium or a shipment, nor the sentence about `LICENSES/`. Neither is made while a notice is missing: shown. The report carries `SOURCE.md` as made for the present lock, whole. |
+| 2a | `check`, `index` and `publish` cover the source files as they cover the inputs, with no option to leave either out. `publish` refuses, before it creates anything, more than 998 files or a file of 2 GiB or more: shown with a fixture. |
+| 2a | No `name`, `version` or `sha256` of any lock entry changed, and the daemon's hash is the same. |
+| Hand-over | `store.sh check ADDRESS` passes, run by the team, before steps 2, 2a and 3 reach `main`. |
 | 3 | `inputs.json` and the package locks are format 2. `inputs.json` names the store and has no entry for the SDK of `ramips/mt76x8`. A package's `read_from` is the whole URL. No comment speaks of a mirror. |
 | 3 | One function fetches every archive and every package, by hash, from the store. `build-mips.sh`, `tests/vm/package.sh` and `tests/vm/successor.sh` have no copy of their own. A failed transfer is tried again; a wrong hash is not. |
 | 3 | The local cache is `openwrt/.cache/store/<hash>`. An archive is unpacked under a directory named by its hash: shown with a cache that also holds another archive's tree. `ENKRNETT_SDK_DIR` and `ENKRNETT_SDK_DIR_X86` are gone. |
@@ -44,11 +53,11 @@ reason; it is not marked met.
 | 3 | In CI, OpenWrt's download host is unreachable in `mips`, in `images`, and in `vm` after the image step, and in each place a step fails the job when that host answers: the step was shown to fail, locally. No workflow caches a file or a tree of OpenWrt. No job has a credential for the store. |
 | 3 | With one file removed from a local store directory, the build stops and names the hash and the file. It does not fetch it from anywhere else. |
 | 3 | Before the push: `build-mips.sh`, the images of all three profiles and the VM chain ran locally from the store; `ci` was green on the branch's pull request and `vm` green on the branch, on the commit that was then pushed. |
-| 3 | Steps 2 and 3 reached `main` in one push, without a merge commit, after the store was public. The branch is gone from the public repository. |
-| 4 | A package whose recipe directory is not under `feeds/base/` stops the relock, which names it: shown with a fixture. |
+| 3 | Steps 2, 2a and 3 reached `main` in one push, without a merge commit, after the store was public. The branch is gone from the public repository. |
+| 4 | A package whose recipe directory is not under `feeds/base/` stops the relock, which names it: shown with a fixture. So does a package that states no licence and has no notice. |
 | 4 | The relock fetches every file in its run and adds it to the store by hash; a file of the same name left by an earlier run is not used: shown with a planted file of other bytes. |
 | 4 | A relock of one profile was run and not committed; the report says how its result differs from the committed lock. |
-| 4 | `releasing.md` §1 gives the order: relock, check the directory, publish, check the address, the address into the lock, then the commit. |
+| 4 | `releasing.md` §1 gives the order: relock, the source of the new lock, check the directory, publish, check the address, the address into the lock, then the commit. |
 | 5 | `release-assemble.sh` stops when the store does not answer for one hash: shown with `ENKRNETT_STORE` naming a directory with a file removed. With `--offline-store` it checks that directory as well and stops when it fails; the build report says that both places answered. Without it the report says the offline place was not checked. No option leaves the first check out. |
 
 ## Review outcome
@@ -58,5 +67,5 @@ The architect records one of these in the folder's README, with the date:
 | Outcome | Meaning |
 |---|---|
 | Accepted | Every row applies |
-| Accepted to step 2 | Steps 1 and 2 apply; the first publication may be arranged |
+| Accepted to step 2a | Steps 1, 2 and 2a apply; the first publication may be arranged |
 | Returned | With the rows that do not apply |

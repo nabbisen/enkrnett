@@ -21,6 +21,9 @@ Towards 0.3.1, *Maintenance* (ROADMAP). No code has changed since 0.3.0.
 - OpenWrt's package feed moved under the lock of 0.3.0, and the lock can no longer be fetched
   from it. The owner decided the repair (2026-12-29): an input store of the project's own, which
   returns a file given its SHA-256 and is the only thing a build reads (RFC 018 §1.9).
+- The project makes no written offer of source. It holds the source of every OpenWrt file it
+  distributes, in the input store beside the files, and a document says where each part is
+  (owner, 2026-12-29; RFC 018 §1.9, ENK-BUILD-012 and ENK-BUILD-016).
 
 ## 0.3.0 (2026-11-27)
 

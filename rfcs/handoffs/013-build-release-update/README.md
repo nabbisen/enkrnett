@@ -12,7 +12,7 @@ own here. A package is written `013 / name`.
 
 | Package | For release | Content | State |
 |---|---|---|---|
-| [`013 / input-store`](./input-store/implementation-handoff.md) | 0.3.1 | The project's own store of every OpenWrt file a build reads, addressed by hash; builds read it and nothing else; the lock's record of where its packages came from. **The repair of the trunk** | **Written 2026-12-29** against commit `cd1089f`, on the owner's decision of that day (D-25; RFC 018 §1.9); revised the same day after the development team's questions, before any work. First of all packages. **In work.** Step 1 is on the trunk (`d0638a6`). Steps 1 and 2 were read on 2026-12-29: every row of the checklist applies except the showing of `publish` by hand, which is still to be made; not yet accepted to step 2 |
+| [`013 / input-store`](./input-store/implementation-handoff.md) | 0.3.1 | The project's own store of every OpenWrt file a build reads, addressed by hash; builds read it and nothing else; the lock's record of where its packages came from; the source of those files, held in the store beside them. **The repair of the trunk** | **Written 2026-12-29** against commit `cd1089f`, on the owner's decisions of that day (D-25 and D-26; RFC 018 §1.9); revised the same day after the development team's questions, before any work, and again for D-26. First of all packages. **In work.** Step 1 is on the trunk (`d0638a6`). Steps 1 and 2 were read on 2026-12-29: every row of the checklist applies except the showing of `publish` by hand, which is still to be made. Step 2a, the source, is new and comes before the first publication; not yet accepted to step 2a |
 | [`013 / ci-and-build-gates`](./ci-and-build-gates/implementation-handoff.md) | 0.3.1 | The gates of CI; a build that does not depend on its host; a release gate that can fail; third-party notices | **Written, held** until `013 / input-store` is accepted: it asks for green workflows at every step. Written 2026-12-28 against commit `cd1089f`; revised 2026-12-29, when two rows of its step 5 went to `013 / input-store` |
 
 ## Rules for every package
@@ -32,7 +32,7 @@ own here. A package is written `013 / name`.
 | Order | Document | Why |
 |---|---|---|
 | 1 | [RFC 013](../../accepted/013-build-release-update.md) | What a release is, the lock, the build, the update |
-| 1a | [RFC 018](../../proposed/018-amendments-from-implementation.md) §1.9 | The input store. Proposed as an RFC; §1.9 is decided by the owner (D-25) |
+| 1a | [RFC 018](../../proposed/018-amendments-from-implementation.md) §1.9 | The input store and the source of its files. Proposed as an RFC; §1.9 is decided by the owner (D-25, D-26) |
 | 2 | Specification chapter 11 (`docs/src/specification/11-build-release-update.md`) and chapter 14 | The requirements as they stand after RFC 016 |
 | 3 | `docs/src/contributors/building-and-testing.md`, `releasing.md` | How the build and the release are run today |
 | 4 | `docs/src/design/build.md` | Why the build is as it is |

@@ -2,7 +2,7 @@
 
 **Entry point.** [The folder's README](../README.md) ·
 **Belongs to.** [implementation-handoff.md](./implementation-handoff.md), the hand-over between
-steps 2 and 3.
+steps 2a and 3.
 
 The input store's first public place is a repository of its own. What follows below the line is
 the text of that repository's `README.md`. The repository holds that file and nothing else in its
@@ -23,8 +23,8 @@ Settings of the repository, for whoever creates it:
 
 This repository holds the exact files of [OpenWrt](https://openwrt.org/) that the builds of
 [Enkrnett](https://github.com/nabbisen/enkrnett) read: Image Builders, SDKs and packages. It
-exists so that an Enkrnett release can be rebuilt, byte for byte, for as long as anyone needs
-to.
+holds their source beside them. It exists so that an Enkrnett release can be rebuilt, byte for
+byte, for as long as anyone needs to.
 
 ## What this is not
 
@@ -39,8 +39,8 @@ to.
 One release per lock of Enkrnett's inputs, named by the OpenWrt point release of its archives
 and a serial: `25.12.5-1`.
 
-In a release, every file is an asset named by its SHA-256, in lower case. Nothing else
-addresses a file:
+In a release, every file is an asset named by its SHA-256, in lower case: the files a build
+reads and the files of their source alike. Nothing else addresses a file:
 
 ```
 https://github.com/<this repository>/releases/download/<release>/<sha256>
@@ -51,7 +51,7 @@ Two more assets are for people:
 | Asset | Content |
 |---|---|
 | `INDEX.tsv` | For each file: hash, size, file name, and where it was read from |
-| `SOURCE-OFFER.md` | The offer of source for the programs in this release |
+| `SOURCE.md` | Where the source of every file in this release is: in the same release. It names each part |
 
 A release is complete and is never changed after it is published. Nothing is removed.
 
@@ -64,7 +64,14 @@ every time.
 
 ## Licences and source
 
-The files are OpenWrt's, redistributed unchanged. Each package has its own licence; many are
-under the GNU General Public License. `SOURCE-OFFER.md` of each release names, for every
-package, its version, the directory of its recipe in OpenWrt's source and its licence, and says
-how to obtain the source.
+The files are OpenWrt's, passed on unchanged. Each package has its own licence. `SOURCE.md` of
+each release names, for every package, its version, the directory of its recipe in OpenWrt's
+source and the licence it states.
+
+The source is not offered on request: it is here. Each release holds OpenWrt's source tree at
+the revisions `SOURCE.md` names, OpenWrt's record of each build's configuration, and every
+archive of original source that the recipes name. `SOURCE.md` says which file is which, and how
+exactly the trees match the files.
+
+If a file is missing, or is not what `SOURCE.md` says it is, tell the Enkrnett project:
+https://github.com/nabbisen/enkrnett/issues.

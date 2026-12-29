@@ -1,9 +1,9 @@
 # Work package 013 / input-store — implementation handoff
 
 **RFC.** [`013-build-release-update`](../../../accepted/013-build-release-update.md),
-ENK-BUILD-008; the design is the owner's decision D-25 of 2026-12-29, written down in
-[RFC 018](../../../proposed/018-amendments-from-implementation.md) §1.9. Read §1.9 first: this
-package says how, that section says what and why.
+ENK-BUILD-008; the design is the owner's decisions D-25 and D-26 of 2026-12-29, written down
+in [RFC 018](../../../proposed/018-amendments-from-implementation.md) §1.9. Read §1.9 first:
+this package says how, that section says what and why.
 **For release.** 0.3.1. It is the first package of all: it repairs the trunk.
 **Written against.** Commit `cd1089f` for code (no code or test has changed since). Line numbers
 below are of that commit.
@@ -11,8 +11,10 @@ below are of that commit.
 order of the steps on the trunk, `publish`, where the tests run, the caches of CI, and the
 details the tables below now carry. Again the same day, after the review of steps 1 and 2: the
 branch is proven by both workflows before it reaches `main`; what the relock does with a
-package of another feed.
-**Size.** M, in five steps, with one hand-over in the middle that is not the team's.
+package of another feed. And after the owner's decision D-26: the store holds the source of its
+files and the project makes no written offer; step 2a is new, and the rows of step 2 about the
+offer are gone.
+**Size.** L, in six steps, with one hand-over in the middle that is not the team's.
 **Report.** [report-template.md](./report-template.md). **Accepted when.**
 [acceptance-qa-checklist.md](./acceptance-qa-checklist.md).
 
@@ -34,6 +36,7 @@ what the accepted text describes.
 | An option, with the live tree as the default | The only source of a build. No fallback |
 | A cache in CI that could stand in for the source | No cache of these files in CI: every run reads the store itself |
 | The lock's source record: the revision of the point release's tag, for every package | What each package states of itself, and the branch as it was on the day the feed was read |
+| A written offer to send the source to whoever asks, for three years | The source itself, in the store beside the files, and a document that says where each part is |
 
 **What must not change.** No `name`, `version` or `sha256` of any entry of any lock. The device
 daemon's bytes: the `mips` job's figure stays 300 KiB and its hash stays the same from step to
@@ -45,10 +48,10 @@ only after the store is public (ENK-BUILD-014). Until then the trunk stays as it
 | Work | Where | `ci` afterwards | `vm` afterwards |
 |---|---|---|---|
 | Step 1 | `main` | `images` red for the known cause; every other job green, the new job included | Green |
-| Steps 2 and 3 | A local branch. They cannot be made in steps that each leave the trunk working: a change of the lock files alone would cost `vm` its cache, and with it the last green workflow | — | — |
-| The hand-over | The branch, as it stands after step 2 | — | — |
+| Steps 2, 2a and 3 | A local branch. They cannot be made in steps that each leave the trunk working: a change of the lock files alone would cost `vm` its cache, and with it the last green workflow | — | — |
+| The hand-over | The branch, as it stands after step 2a | — | — |
 | The branch proven | The branch, pushed once the store is public and its address is in the lock | Green, on a pull request | Green, started by hand on the branch |
-| Steps 2 and 3, brought to `main` in one push | `main` | Green | Green |
+| Steps 2, 2a and 3, brought to `main` in one push | `main` | Green | Green |
 | Steps 4 and 5 | `main` | Green | Green |
 
 When `main` has moved under the branch, rebase the branch.
@@ -86,7 +89,7 @@ locks are 312 different contents, and the lock of 0.3.0 names six archives. The 
 of `ramips/mt76x8`, is read by no script, but it is named, so the store holds it
 (ENK-BUILD-013).
 
-### Step 2 — The lock's record, the offer, and `publish`
+### Step 2 — The lock's record, and `publish`
 
 On the local branch.
 
@@ -108,26 +111,21 @@ repository is the source, not this line; if they differ, stop and report. A hist
 of the branch is about 1 MB.
 
 Three packages of `x86_64_generic` state no licence (`bnx2-firmware`, `i915-firmware-dmc`,
-`r8169-firmware`). They stay in this lock, with `null`. The report lists them.
+`r8169-firmware`). They stay in this lock, with `null`. The report lists them. Step 2a gives
+each its notice.
 
-**The offer.** `openwrt/release-assemble.sh:98–137` writes `source-offer.md`. It is rewritten
-to the new record.
-
-| # | The offer |
-|---|---|
-| 1 | Its part about OpenWrt is produced by one function, used both for a release's `source-offer.md` and for the store's `SOURCE-OFFER.md` |
-| 2 | It no longer says that the packages were built from the tag. It names the branch; the revision of the point release for the target files and the three of the Image Builder; the bound for the feed's packages; and a table of every package, those three included, with name, version, recipe directory and licence. "Not stated by the package" where the lock has `null` |
-| 3 | A part of its own for the archives: each with its file name and hash, as OpenWrt's own build output for its target at the revision of the point release, unchanged. It says that an SDK holds a compiler toolchain and build tools, and an Image Builder build output and tools, under the GNU General Public License and other licences (the SDK names them in its `LICENSES/` directory), and that their source is the same tree at that revision |
-| 4 | It names the input store's address as the place where each binary file is, by its hash, when the lock names a store. Before step 3 no lock does, and the line about the binary files stays as it is today |
-| 5 | The store's `SOURCE-OFFER.md` is the OpenWrt part (rows 2 and 3), the store's own address, and the last section. Nothing of a release's other parts: no carried patches, no part on Enkrnett |
-| 6 | The last section, *How to obtain the source*, stays word for word as it is today (`release-assemble.sh:132–136`). The store's copy differs in two places only: "these images" reads "these files", and "of this release" reads "of these files". The text lives in one place in the script. Its wording is the owner's and is not yet confirmed: if it changes before the first publication, the architect brings it, as one commit |
+**The document about the source.** This step first rewrote `source-offer.md` of
+`openwrt/release-assemble.sh` to the new record, as a written offer, and made the store's copy
+from the same function (commits `fd836eb`, `e3d5b5e`). The owner's decision D-26 replaced the
+offer before anything was published. What the document is now is said in step 2a; of this
+step's work the one function and the table of every package stay.
 
 **`publish`.** `store.sh publish STORE-DIR REPOSITORY TAG [--resume]`, with `gh`.
 
 | # | Does |
 |---|---|
 | 1 | Runs `check STORE-DIR`. Refuses when a published release or a git tag named `TAG` exists in `REPOSITORY`. Refuses when a draft named `TAG` exists, unless `--resume` is given |
-| 2 | Creates the release `TAG` as a **draft**. Uploads every file of the lock as an asset named by its hash, not faster than one a second. Then `INDEX.tsv` (the output of `index`) and `SOURCE-OFFER.md`, last |
+| 2 | Creates the release `TAG` as a **draft**. Uploads every file of the lock as an asset named by its hash, not faster than one a second. Then `INDEX.tsv` (the output of `index`) and `SOURCE.md`, last |
 | 3 | With `--resume`, in a draft: an asset that is complete and whose name is a hash of the lock stays. An asset that is incomplete, or whose bytes do not have the hash it is named by, is removed and uploaded again. The two named files are always made again. An asset that is none of these stops the run, which names it |
 | 4 | Downloads every asset of the draft and checks it against the lock |
 | 5 | Only then publishes the release, not marked as latest, and prints the address that goes into the lock: `https://github.com/REPOSITORY/releases/download/TAG` |
@@ -138,31 +136,116 @@ draft.
 
 **Shown once by hand,** at the end of this step, whole: `publish` of the three small files of
 step 1's test to a scratch repository; a second run that is refused; a run that was interrupted
-and went on with `--resume`. The scratch repository is made for you, with the owner's consent,
-and with immutable releases switched on if the account offers that; you are told its name. You
-do not create it, change its settings or delete it: the report says when it may be deleted.
+and went on with `--resume`; and, after the whole run, one attempt to add a file to the
+published release and one to delete a file of it. The scratch repository is made for you, with
+the owner's consent, and with immutable releases switched on; you are told its name. You do not
+create it, change its settings or delete it: the report says when it may be deleted.
 Report what the host did where this text only expects it: whether a draft makes a git tag,
 whether a draft's assets can be downloaded, whether the published release can still be changed.
 
 **No lock entry changed.** Show, in the report, a comparison of the three files before and
 after, entry by entry: `name`, `version`, `path`, `sha256`.
 
+### Step 2a — The source of what the store holds
+
+On the local branch, directly after step 2; step 3 is rebased onto it. The design is RFC 018
+§1.9, *The source*: the store holds the source of its files, by hash, and the project makes no
+written offer. Nothing of a lock entry changes in this step either.
+
+"The files of the lock" means, from here on: the inputs (step 1) **and** the source files that
+`openwrt/lock/source.json` names. `check`, `index` and `publish` cover both, with no new
+command and no option to leave one out. A build still fetches only what it reads.
+
+In the output of `index`, the fourth field of a source file is: for a tree, OpenWrt's
+repository and the commit; for a target's record, its `read_from`; for a source archive, the
+tree whose recipes name it, one line for each such tree.
+
+**Measure first.** Make the set once, into a scratch directory, before anything is written to
+last. Put the figures in the report (*The source set*) and hand them to the architect; nothing
+is published before they are read. Go on with the rest of the step meanwhile, unless one of
+these is met. Then stop and report.
+
+| Stop when | Why |
+|---|---|
+| The files of the lock and the two documents number more than 1000, or one file is 2 GiB or larger | The host's limits for one release |
+| The version a recipe states in the bound's tree differs from the version of a locked package of the feed | That tree is then not the package's source; which revision is, gets decided with the package at hand |
+| A fetched archive for which no recipe gives a SHA-256 | It was not checked against anything |
+| `version.buildinfo` of a target does not state the lock's `target_revision`, or that short form abbreviates no commit of the branch, or more than one | The first tree would not be the right one |
+
+**The record.** `openwrt/lock/source.json`, written by the tool and never by hand.
+
+| Part | Content |
+|---|---|
+| `repository` | The address of OpenWrt's repository the trees were read from |
+| `trees` | One entry for each revision the package locks name (`target_revision`, `feed_revision_not_later_than`): `commit`, the whole commit id; `file`, `openwrt-<commit>.tar`; `sha256` |
+| `targets` | For each target of `inputs.json`: OpenWrt's three records of its build (`config.buildinfo`, `feeds.buildinfo`, `version.buildinfo`), each with `file`, `sha256` and `read_from` |
+| `archives` | Every source archive: `file`, as the recipe names it; `sha256`; `trees`, the commits whose recipes name it. Sorted by file name; a file that both trees name is one entry |
+
+**The tool.** One script (suggested: `openwrt/lock-source.sh`). A person runs it; no build and
+no workflow does. With the relock it is the only thing that reads OpenWrt (ENK-BUILD-014).
+
+| # | Does |
+|---|---|
+| 1 | **The trees.** Fetches each commit from OpenWrt's repository and writes it with `git -c tar.umask=0022 archive --format=tar --prefix=openwrt-<commit>/ <commit>`. Made twice, the bytes are the same: show it. (Tried by the architect with the two commits of the present lock: about 64 MB each) |
+| 2 | **The targets' records.** Fetches the three files of each target from the release's download tree and checks `version.buildinfo` against the lock |
+| 3 | **The point release.** In the first tree, unpacked, for each target: OpenWrt's `config.buildinfo` as the configuration, then OpenWrt's own `make download`. Every file it leaves in the download directory is a source archive. It builds two small host tools first (`tools/flock`, `tools/zstd`); nothing else is to be compiled |
+| 4 | **The feed's packages.** In the second tree, unpacked: for each recipe directory that a package read from the feed states (`origin`; `feeds/base/X` is `package/X`), first the comparison of versions, in the form the package file carries, as OpenWrt's own metadata of the tree gives it; then OpenWrt's own download of that recipe |
+| 5 | **The notices.** For every entry of `notices.json` (below): the archive it names is in the record, and the notice file is byte for byte the named files of that archive. Stops otherwise |
+| 6 | Adds every file to the store directory with `store.sh add` and writes `source.json`. A second run over the same lock writes the same file |
+
+In step 3 of this table the configuration names packages of other feeds (the web interface of
+OpenWrt, for one). Those feeds are not there, so the lines fall away. That is right: no file of
+the store comes from them, and the relock stops at one that would (step 4, row 4).
+
+OpenWrt's build checks each archive against the SHA-256 of its recipe as it fetches. Do not
+replace that check by one of your own, and do not fetch an archive in any other way.
+
+**The notices.** A package that states no licence is passed on under a notice, and the notice
+has to go with it.
+
+| | |
+|---|---|
+| The text | `openwrt/lock/notices/<package>.txt`: the notice, word for word, as it stands in the source archive the package was built from. Nothing added, nothing left out |
+| Where it was read | `openwrt/lock/notices.json`, written by hand: for each package the `archive` (its SHA-256, as in `source.json`), the `members` (the files in it that the text is, in order), and `read_on` |
+| Who | A person, who has read the conditions and found that the package may be passed on. No tool writes a notice or chooses its file. If the conditions do not allow passing it on, stop and report: the package is then not to be in the lock |
+| Today | Three: `bnx2-firmware`, `i915-firmware-dmc`, `r8169-firmware`, of the collection `linux-firmware` in the version the lock names. Its file `WHENCE` says which licence file belongs to which firmware file. The report quotes the lines of `WHENCE` that were followed |
+
+**The document.** [source-document.md](./source-document.md) has its fixed words, for the store
+and for a release. `SOURCE-OFFER.md` becomes `SOURCE.md`; a release's `source-offer.md` becomes
+`source.md`; the script is named for what it makes. The sentence about an SDK's `LICENSES/`
+directory goes: it was the architect's and is not true (that directory holds the licences of
+OpenWrt's build system, not of the programs in the archive).
+
+A release's `source.md` names the store as the place of the source, so it is refused for a lock
+that names no store, and `release-assemble.sh` with it. No lock names one before step 3. That
+is right for a branch that reaches `main` only together with step 3; the tests of this step
+give the function a lock that names a store.
+
+**`publish`,** besides the new name of the document: before it creates anything it counts the
+files of the lock and refuses more than 998, or a file of 2 GiB or more, saying which limit.
+
+**Tests,** under `tests/build/`, without a network: the document from a lock with a record and
+a notice; the refusal without the notice, naming the package; the refusal when the notice file
+differs from the archive's member by one byte; the refusal of `publish` at the limit; `check`
+failing on a missing source file as on a missing input.
+
 ### Hand-over — the first store is published (not the team's)
 
-Hand back steps 1 and 2 for review; the branch is read where it is. Go on with step 3 against
-a local store directory meanwhile.
+Hand back steps 1, 2 and 2a for review; the branch is read where it is. Go on with step 3
+against a local store directory meanwhile.
 
-When steps 1 and 2 are accepted, the architect arranges the first publication with the owner:
-the store repository is the owner's to create, and the only complete copy of the 318 files is
-on the owner's workstation. The publication is made from the branch, with `publish` as you
-built it. The text of that repository's front page is [store-readme.md](./store-readme.md).
+When they are accepted, the architect arranges the first publication with the owner. The store
+repository is the owner's to create. The owner reads `SOURCE.md` as the tool makes it before
+anything is published: a release of the store cannot be changed afterwards. The publication is
+made from the branch as it stands after step 2a, with `publish` as you built it. The text of
+that repository's front page is [store-readme.md](./store-readme.md).
 
 You then receive the store's address. Run `store.sh check ADDRESS` yourself and put the output
 in the report.
 
 ### Step 3 — A build reads the store, and only the store
 
-On the local branch, on top of step 2.
+On the local branch, on top of step 2a.
 
 **The lock.** `openwrt/lock/inputs.json` becomes format 2.
 
@@ -191,8 +274,9 @@ the file was read from. The file name the Image Builder needs is its last part.
 
 After this step no script but `openwrt/lock-packages.sh` and `tests/vm/image.sh` contains or
 reads an address from which a file of a build could be fetched: OpenWrt's download host, a
-feed, a copy of either. Where OpenWrt's *source* is to be found is not such an address, and the
-offer goes on naming it. `tests/vm/image.sh` is the one exception on record: the test VM's
+feed, a copy of either. Where OpenWrt's *source* is to be found is not such an address: the
+tool of step 2a reads it, and no build runs that tool. `tests/vm/image.sh` is the one exception
+on record: the test VM's
 image is still assembled from the feed of the day, and comes under the lock in package
 `005 / baseline-25-12-7`. Do not change it here.
 
@@ -235,10 +319,12 @@ After the push both workflows are green on `main`.
 | 2 | The `source` block is the target's `version.buildinfo` and `feeds.buildinfo` | The record of step 2, read from the packages. `read_on` is the UTC day of the run; `feed_revision_not_later_than` is the head of the branch as the run reads it from OpenWrt's repository |
 | 3 | The archives enter `inputs.json` by hand | They still do; `store.sh add` puts them into the same store directory |
 | 4 | — | A resolved package whose recipe directory is not under `feeds/base/` stops the relock, which names it. No locked file comes from another feed today; what `source.feeds` records for one is decided when one is wanted |
+| 5 | — | A resolved package that states no licence and has no notice (step 2a) stops the relock, which names it |
 
 The order of a relock, written into `docs/src/contributors/releasing.md` §1 in the same
-commit: relock; `store.sh check` on the directory; `store.sh publish`; `store.sh check` on the
-address; the address into `inputs.json`; only then the commit that changes the lock.
+commit: relock; the source of the new lock (the tool of step 2a); `store.sh check` on the
+directory; `store.sh publish`; `store.sh check` on the address; the address into `inputs.json`;
+only then the commit that changes the lock.
 
 Verifying OpenWrt's signatures on what the relock reads is step 1 of package
 `005 / baseline-25-12-7`. Not here.
@@ -255,8 +341,9 @@ moved).
 | 2 | With `--offline-store DIR` it runs the same check against that directory as well, stops when it fails, and writes into the build report that both places answered. Without the option the report's line says "the offline place was not checked" |
 | 3 | `docs/src/contributors/releasing.md` §3: nothing is signed until both checks passed (ENK-BUILD-015) |
 
-There is no option to leave the first check out. In CI it fetches the whole lock on every push;
-that is accepted.
+There is no option to leave the first check out. In CI it fetches every file of the lock on
+every push, the source included; that is accepted, and it shows on every push that the source
+is still where the document says. The report gives the time it takes.
 
 ## 3. Documents
 
@@ -276,6 +363,6 @@ when RFC 018 is accepted, and still say "mirror" until then.
 | Creating the store repository or the scratch repository; the first publication | The hand-over above: the owner and the architect |
 | A lock that moves | Package `005 / baseline-25-12-7` |
 | OpenWrt's signatures verified by the relock | The same, step 1 |
+| The reading of the licences by a lawyer | The owner's, before the first image is published (RFC 018, open question 3) |
 | The test VM's image from the lock; the three firmware packages out of its set | The same, step 5 |
-| The source archives of the packages in the store | Not decided |
 | The other gates of CI; the image build's dependence on its host | Package `013 / ci-and-build-gates`, next. Its step 5 was written before this package and is narrower now |

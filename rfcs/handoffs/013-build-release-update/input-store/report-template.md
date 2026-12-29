@@ -7,8 +7,8 @@
 | **Carried out by** | |
 | **Written against** | `cd1089f` |
 | **First and last commit of the work** | |
-| **State** | Draft · Steps 1 and 2 ready for review · Ready for review · Accepted to step 2 · Accepted · Returned |
-| **The local branch of steps 2 and 3** | Its name and its last commit |
+| **State** | Draft · Steps 1 and 2 ready for review · Step 2a ready for review · Ready for review · Accepted to step 2a · Accepted · Returned |
+| **The local branch of steps 2, 2a and 3** | Its name and its last commit |
 
 ## Summary
 
@@ -30,11 +30,12 @@ One row per step. A step that was not done says why.
 | Step | Commits | `ci` run and state | `vm` run and state | Daemon hash unchanged | Notes |
 |---|---|---|---|---|---|
 | 1 The store tool (`main`) | | | | | |
-| 2 The record, the offer, `publish` (local branch) | | — | — | | |
+| 2 The record, `publish` (local branch) | | — | — | | |
+| 2a The source of what the store holds (local branch) | | — | — | | |
 | Hand-over: `store.sh check ADDRESS` | — | — | — | — | |
 | 3 A build reads the store (local branch) | | — | — | | |
 | The branch proven: local runs; `ci` on the pull request; `vm` on the branch | | | | | |
-| Steps 2 and 3 brought to `main`, one push | | | | | |
+| Steps 2, 2a and 3 brought to `main`, one push | | | | | |
 | 4 The relock fills a store | | | | | |
 | 5 A release checks its store | | | | | |
 
@@ -60,6 +61,42 @@ and the path (now `read_from`) entry by entry.
 | Does the bound equal the handoff's cross-check? | | |
 | Entries that state no recipe directory | | |
 | Entries that state no licence (`null`) | | |
+
+## The source set (step 2a)
+
+Handed to the architect as soon as it is measured, before the rest of the step.
+
+| Figure | Value |
+|---|---|
+| Source files in all; of them trees, targets' records, source archives | |
+| Bytes in all; the largest file, with its name | |
+| The files of the lock, inputs and source together, against the host's 998 | |
+| Time of the tool's run; time of `check` on the directory | |
+| What the host had to have for OpenWrt's `make download` to run | |
+| Was anything compiled besides `tools/flock` and `tools/zstd`? | |
+| Archives for which no recipe gave a SHA-256 | |
+| Archives that both trees name; archives only the second tree names | |
+| Was one of the four stops met? | |
+
+The comparison of versions, for every locked package of the feed.
+
+| Package | Locked version | Version the recipe states in the bound's tree | Equal |
+|---|---|---|---|
+| | | | |
+
+The tree archives.
+
+| Commit | File | SHA-256 | Same bytes on a second making |
+|---|---|---|---|
+| | | | |
+
+The notices.
+
+| Package | Archive (file name, SHA-256) | Files in it | The lines of `WHENCE` that were followed |
+|---|---|---|---|
+| | | | |
+
+`SOURCE.md` as the tool makes it for the present lock, whole, follows here.
 
 ## Every new check, failing once
 
@@ -87,6 +124,7 @@ The three runs with their output: whole, refused, interrupted and resumed.
 | Can a draft's assets be downloaded and checked? | |
 | Immutable releases: was the setting on, and what could still be changed after publication? | |
 | Uploads: how many, how long, any refusal for a rate limit | |
+| Adding a file to the published release, and deleting one: what the host answered | |
 | The scratch repository may be deleted | Yes · Not yet, because |
 
 ## Met beside the task

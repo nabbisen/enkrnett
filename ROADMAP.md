@@ -7,8 +7,8 @@ Nothing has been published for operators, and no release key exists.
 **Trunk.** `vm` is green. `ci` is red since 2026-12-28 in its `images` job, for a cause outside the
 repository: OpenWrt's package feed moved under the lock of 0.3.0
 (`docs/src/contributors/upstream-watch.md`). The owner decided the repair on 2026-12-29: the
-project's own input store (RFC 018 §1.9). Package `013 / input-store` builds it and comes before
-everything else.
+project's own input store, which also holds the source of its files (RFC 018 §1.9). Package
+`013 / input-store` builds it and comes before everything else.
 **Updated.** 2026-12-29
 
 An order of work, not a calendar. Nothing here carries a date, a duration or a time limit: each
@@ -60,7 +60,7 @@ when it is handed back.
 
 | Order | Package | For | Content | Size | State |
 |---|---|---|---|---|---|
-| 1 | `013 / input-store` | 0.3.1 | The input store: every OpenWrt file a build reads, held by the project and addressed by its hash; builds that read it and nothing else; the lock's true record of where its packages came from | M | Written; work may start. The first publication of the store is the owner's and the architect's, between its steps 2 and 3 |
+| 1 | `013 / input-store` | 0.3.1 | The input store: every OpenWrt file a build reads, held by the project and addressed by its hash; builds that read it and nothing else; the lock's true record of where its packages came from; the source of those files in the store, in place of a written offer | L | In work: step 1 is on the trunk. The first publication of the store is the owner's and the architect's, between its steps 2a and 3 |
 | 2 | `013 / ci-and-build-gates` | 0.3.1 | Dependency audits, pinned inputs and run-time limits in CI; a build that gives the same image on any host, and a check that looks inside the image; the traceability gate with three states; third-party notices | M | Written; held until package 1 is accepted |
 | 3 | `005 / baseline-25-12-7` | 0.3.1 | The lock moved to OpenWrt 25.12.7 and its store published with it; the relock verifies OpenWrt's signatures; the test VM built from the lock; the carried patch refreshed; the VM chain and the platform-dependent measurement rows run again | M | Written; held until packages 1 and 2 are accepted |
 | 4 | `018 / corrections` | 0.3.2 | The corrections of RFC 018 in the daemon and the model, the setup session first | L | To be written when RFC 018 is accepted |
