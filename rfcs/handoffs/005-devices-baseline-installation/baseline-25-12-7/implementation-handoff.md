@@ -107,6 +107,7 @@ lock holds; and it is the last build that reads OpenWrt directly (ENK-BUILD-008)
 | 1 | The VM's image has a package lock of its own, written by the same relock on the same day: the set of `x86_64_generic` and the tools the tests need (`tests/vm/image.sh:44`) |
 | 2 | `tests/vm/image.sh` builds from that lock and the store, as `openwrt/build-image.sh` does, with no feed |
 | 3 | Every package the VM's lock shares with `x86_64_generic` has the same version and hash in both: a check that CI runs |
+| 3a | The profile `x86_64_generic` leaves out `bnx2-firmware`, `i915-firmware-dmc` and `r8169-firmware` (`image.packages_remove`): a virtual machine has none of that hardware, and the three state no licence, which the store would have to distribute them under |
 | 4 | In `vm.yml`, OpenWrt's download host is unreachable for the whole job |
 
 Steps 2 to 5 may be finished together; the trunk is green again at the end of step 5.

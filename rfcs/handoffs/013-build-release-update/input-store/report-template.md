@@ -8,6 +8,7 @@
 | **Written against** | `cd1089f` |
 | **First and last commit of the work** | |
 | **State** | Draft · Steps 1 and 2 ready for review · Ready for review · Accepted to step 2 · Accepted · Returned |
+| **The local branch of steps 2 and 3** | Its name and its last commit |
 
 ## Summary
 
@@ -28,10 +29,11 @@ One row per step. A step that was not done says why.
 
 | Step | Commits | `ci` run and state | `vm` run and state | Daemon hash unchanged | Notes |
 |---|---|---|---|---|---|
-| 1 The store tool | | | | | |
-| 2 The lock's record | | | | | |
+| 1 The store tool (`main`) | | | | | |
+| 2 The record, the offer, `publish` (local branch) | | — | — | | |
 | Hand-over: `store.sh check ADDRESS` | — | — | — | — | |
-| 3 A build reads the store | | | | | |
+| 3 A build reads the store (local branch) | | — | — | | |
+| Steps 2 and 3 brought to `main`, one push | | | | | |
 | 4 The relock fills a store | | | | | |
 | 5 A release checks its store | | | | | |
 
@@ -52,9 +54,11 @@ and the path (now `read_from`) entry by entry.
 |---|---|---|
 | Branch | | |
 | Revision of the point release (target files) | | |
-| Bound for the feed's packages: the branch's head on 2026-11-27 | | |
-| Packages that state no recipe directory | | |
-| Packages that state no licence | | |
+| `read_on` | | |
+| Bound for the feed's packages: the last commit of the branch not after the end of `read_on`, UTC | | |
+| Does the bound equal the handoff's cross-check? | | |
+| Entries that state no recipe directory | | |
+| Entries that state no licence (`null`) | | |
 
 ## Every new check, failing once
 
@@ -64,12 +68,25 @@ and the path (now `read_from`) entry by entry.
 
 ## What still names OpenWrt's address
 
-The search of step 3 and its result. Expected: `openwrt/lock-packages.sh`, `tests/vm/image.sh`,
-and the `read_from` fields of the lock.
+The search of step 3 for an address from which a file of a build could be fetched, and its
+result. Expected: `openwrt/lock-packages.sh`, `tests/vm/image.sh`, and the `read_from` fields
+of the lock.
 
-## `publish`, shown by hand (step 1)
+## `git grep -i mirror`
 
-The command, its output, and the confirmation that the scratch repository was deleted.
+Every remaining hit, with its reason.
+
+## `publish`, shown by hand (step 2)
+
+The three runs with their output: whole, refused, interrupted and resumed.
+
+| What the host did | Observed |
+|---|---|
+| Does a draft make a git tag? | |
+| Can a draft's assets be downloaded and checked? | |
+| Immutable releases: was the setting on, and what could still be changed after publication? | |
+| Uploads: how many, how long, any refusal for a rate limit | |
+| The scratch repository may be deleted | Yes · Not yet, because |
 
 ## Met beside the task
 

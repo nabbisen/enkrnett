@@ -154,7 +154,7 @@ Three more things follow from the same fact.
 
 | # | Found | Follows |
 |---|---|---|
-| 1 | A build reads six archives besides the packages, the Image Builders and SDKs, from upstream only | The project's copy holds them as well |
+| 1 | A build reads archives besides the packages, the Image Builders and SDKs, from upstream only. The lock of 0.3.0 names six; one of them no script reads | The project's copy holds them as well, all six: what a lock on the trunk names is in the store |
 | 2 | The revision the lock records for the offer of source is the tag's. It did not build at least 14 of the base packages of each image | The record is made from the packages themselves |
 | 3 | An image is the point release in its kernel and target files, and the series as read on the lock day in its base packages | The lock says so |
 
@@ -166,7 +166,8 @@ path was the one taken when nothing was set.
 **What is built instead: the input store.** Its contract is one sentence. *Given a SHA-256, the
 store returns the bytes that have it:* `<store>/<64 hexadecimal digits>`. It has no tree, no
 index, no names and no versions. A directory of files named by their hash is a store; so is any
-address that serves one.
+address that serves one. Where a store is published, two files for people lie beside it, a list
+of what it holds and the offer of source; no build reads them.
 
 | # | Rule | Reason |
 |---|---|---|
@@ -195,8 +196,9 @@ build reads, and shall state the day on which the series' package feed was read.
 
 **ENK-BUILD-008 (changed).** *Every file of OpenWrt that a build reads, archive or package,
 shall be taken from the project's input store by its SHA-256, and from nowhere else. No build
-shall read OpenWrt's download tree or a package feed.* *Verification:* CI: the build jobs run
-with OpenWrt's download host unreachable.
+shall read OpenWrt's download tree or a package feed. CI shall keep no copy of these files
+between runs.* *Verification:* CI: the build jobs run with OpenWrt's download host unreachable,
+and fail when it answers.
 
 **ENK-BUILD-012 (changed).** *Every release shall publish, beside the images: the lock, the
 hashes, the signatures, and the written offer of source for the components whose licence
@@ -480,4 +482,4 @@ but ENK-MGMT-008, which waits for measurement M-1 and is deferred by the owner.
 |---|---|---|
 | 1 | Do the measurement scripts and raw outputs enter the repository beside the reports (§3.3)? | No: they are experiments, and the handoff of RFC 006 kept them outside on purpose. The pages say where they are |
 | 2 | The limit of §2.1 allows a download as slow as 32 KiB per second. Is that the right floor for the venues in mind? | Yes for now; the usability test (M-7) on a real line may correct it |
-| 3 | The offer of source (ENK-BUILD-012, §1.9) names for each package its recipe directory and version, and the branch with its revision on the day the feed was read. OpenWrt records no exact revision per package. Is that record enough for the licences, and is the offer's wording as it should be? | The record is the most that the packages and the feed state. The wording of the offer is the owner's to confirm before the store's first file is public |
+| 3 | The offer of source (ENK-BUILD-012, §1.9) names for each package its recipe directory and version, and the branch with its revision on the day the feed was read. OpenWrt records no exact revision per package. The store also distributes the archives, which hold a compiler toolchain and build tools, and three firmware packages of the test VM that state no licence. Is that record enough for the licences, and is the offer's wording as it should be? | The record is the most that the packages and the feed state. The wording of the offer is the owner's to confirm before the store's first file is public |

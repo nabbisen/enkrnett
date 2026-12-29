@@ -66,7 +66,7 @@ not catch the case. The work packages add the test that does.
 | ENK-OWN-004 | A device that cannot read its label address announces a setup name ending in `0000` | RFC 018 §2.6; package `018 / corrections` |
 | ENK-OWN-010 | The setup Wi-Fi's name is accepted as an owner password | Package `018 / corrections` |
 | ENK-SEC-018 | The 30-second limit holds for each write, not for the response | Package `018 / corrections` |
-| ENK-FOOT-008, ENK-OWN-012 | Password checks run in parallel, as many as there are workers, each with its own memory; the attempt limit is read before and written after the check | Package `018 / corrections` |
+| ENK-FOOT-008, ENK-OWN-012 | Password checks run in parallel, as many as there are workers, each with its own memory; the attempt limit is read before and written after the check; the password change and Erase check the password without the limit | Package `018 / corrections` |
 | ENK-API-012, ENK-UPD-002 | A download that stalls has no end, and while it lasts every other action is refused | RFC 018 §2.1; package `018 / corrections` |
 | ENK-API-027 | The status request reads the whole platform twice | Package `018 / corrections` |
 | ENK-API-029 | An internal error is not logged with a reference | Package `018 / corrections` |
