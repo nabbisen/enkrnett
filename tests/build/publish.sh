@@ -48,7 +48,7 @@ run python3 "$REPO/openwrt/source_offer.py" release "$T/release-lock" 1.2.3
 expect "a release's offer is written" test "$rc" -eq 0
 printf '%s\n' "$out" > "$T/release.md"
 expect "it names the branch" says 'branch `openwrt-9.9`'
-expect "it names the revision of the point release" says '`r1-aaaa`, tagged `v9.9.9`'
+expect "it names the revision of the point release" says '`r1-aaaa`, as OpenWrt'"'"'s `version.buildinfo` gives it'
 expect "it names the bound for the feed's packages" says 'commit `bbbb` of the branch, or from an earlier one'
 expect "a package without a licence says so" says '| one | `1.0~1` | `feeds/base/libs/one` | Not stated by the package | feed: not later than the bound |'
 expect "a package inside the Image Builder is a row" says '| kernel | `6.0-r1` | `feeds/base/kernel/linux` | GPL-2.0-only | point release |'
