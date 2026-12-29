@@ -181,10 +181,19 @@ printf '%s\n' "$out" > "$T/store.md"
 expect "the store's document is made" test "$rc" -eq 0
 expect "it names its release" says 'This is release `9.9.9-1` of the Enkrnett input store.'
 expect "it names both trees with their hashes" says "commit \`$BOUND\` | \`openwrt-$BOUND.tar\` | \`$(record "r['trees'][1]['sha256']")\`"
+expect "it gives the trees their names" says "| **The release's tree:** OpenWrt's source tree at the revision of OpenWrt"
+expect "  the feed's as well" says "| **The feed's tree:** OpenWrt's source tree at the revision that bounds the feed's packages, commit \`$BOUND\`"
+expect "  and uses them where it says how exact it is" says "\`. The release's tree is that revision."
+expect "  and for the Image Builders" says "is the release's tree, and the archives that OpenWrt's build fetches"
+# Not every recipe of a tree has its archive in the release: only what is said of the table's packages.
+expect "it speaks of recipes for the packages of its table" says "A tree holds the recipe of each package of the table below"
+expect "  and of an archive only where a package is built from one" says "Where a package is built from an archive of original source"
+expect "no tree is called the first" silent_on 'first tree'
+expect "  or the second" silent_on 'second tree'
 expect "it names a target's records" says "OpenWrt's record of its build for t/a: the configuration"
 expect "it says how exact it is" says "A recipe that was changed without a change of its"
-expect "a package of the feed is a row" says '| onetool | `1.0~abcdef01-r1` | `feeds/base/libs/one` | MIT | The feed: the second tree, or earlier |'
-expect "one of a target's directory is of the release's revision" says '| kmod-x | `1` | `feeds/base/kernel/linux` | GPL-2.0-only | The release'"'"'s revision |'
+expect "a package of the feed is a row" says '| onetool | `1.0~abcdef01-r1` | `feeds/base/libs/one` | MIT | The feed'"'"'s tree, or an earlier revision |'
+expect "one of a target's directory is of the release's revision" says '| kmod-x | `1` | `feeds/base/kernel/linux` | GPL-2.0-only | The release'"'"'s tree |'
 expect "a package without a licence says so" says '| libone2 | `1.0~abcdef01-r1` | `feeds/base/libs/one` | Not stated: see below |'
 expect "its notice is printed in full" says "$(printf 'You may pass this on,\nwith this notice.\n```')"
 expect "with the archive it was read from" says "From \`one-1.0/LICENCE\` and \`one-1.0/NOTICE\` in \`one.tar.xz\` (SHA-256 \`$ONE_SRC\`):"
