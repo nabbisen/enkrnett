@@ -12,7 +12,8 @@ own here. A package is written `013 / name`.
 
 | Package | For release | Content | State |
 |---|---|---|---|
-| [`013 / ci-and-build-gates`](./ci-and-build-gates/implementation-handoff.md) | 0.3.1 | The gates of CI; a build that does not depend on its host; a release gate that can fail; third-party notices | **Written, held.** Written 2026-12-28 against commit `cd1089f`. Since that day the `images` job of `ci` fails for a cause outside the repository: OpenWrt changed the package tree the lock reads (`docs/src/contributors/upstream-watch.md`). The package asks for green workflows at every step, so it starts when the owner has decided how the build gets its packages |
+| [`013 / input-store`](./input-store/implementation-handoff.md) | 0.3.1 | The project's own store of every OpenWrt file a build reads, addressed by hash; builds read it and nothing else; the lock's record of where its packages came from. **The repair of the trunk** | **Written 2026-12-29** against commit `cd1089f`, on the owner's decision of that day (D-25; RFC 018 §1.9). First of all packages. Work may start |
+| [`013 / ci-and-build-gates`](./ci-and-build-gates/implementation-handoff.md) | 0.3.1 | The gates of CI; a build that does not depend on its host; a release gate that can fail; third-party notices | **Written, held** until `013 / input-store` is accepted: it asks for green workflows at every step. Written 2026-12-28 against commit `cd1089f`; revised 2026-12-29, when two rows of its step 5 went to `013 / input-store` |
 
 ## Rules for every package
 
@@ -20,7 +21,7 @@ own here. A package is written `013 / name`.
 |---|---|
 | 1 | The RFC decides; the package says how. Where the two disagree, or where the work shows that the RFC is wrong, stop that step and report it. The RFC is corrected first. |
 | 2 | The package names the commit it was written against. If the files it names have changed since, say so in the report before starting. |
-| 3 | Every step leaves the trunk working: all tests pass, both workflows are green. |
+| 3 | Every step leaves the trunk working: all tests pass, both workflows are green. A package may name an exception, with its end; `013 / input-store` does, because it is what makes the trunk green again. |
 | 4 | A new check is shown to fail before it is trusted: the report says how it was made to fail, once. |
 | 5 | What is met beside the task, and is not part of it, is reported and not fixed: a defect, a document that says what the code does not, a requirement that reads two ways. |
 | 6 | Operator-facing words are those of [RFC 001](../../done/001-scope-people-vocabulary.md) §4 as amended. No new sentence reaches a screen through a package that is not about screens. |
@@ -31,6 +32,7 @@ own here. A package is written `013 / name`.
 | Order | Document | Why |
 |---|---|---|
 | 1 | [RFC 013](../../accepted/013-build-release-update.md) | What a release is, the lock, the build, the update |
+| 1a | [RFC 018](../../proposed/018-amendments-from-implementation.md) §1.9 | The input store. Proposed as an RFC; §1.9 is decided by the owner (D-25) |
 | 2 | Specification chapter 11 (`docs/src/specification/11-build-release-update.md`) and chapter 14 | The requirements as they stand after RFC 016 |
 | 3 | `docs/src/contributors/building-and-testing.md`, `releasing.md` | How the build and the release are run today |
 | 4 | `docs/src/design/build.md` | Why the build is as it is |

@@ -3,8 +3,11 @@
 **RFC.** [`013-build-release-update`](../../../accepted/013-build-release-update.md)
 **For release.** 0.3.1. It is the first package, so that everything after it is built under its
 gates.
+**Comes after.** `013 / input-store`. That package changes `openwrt/lib.sh`, the three build
+scripts and the cache steps of the workflows.
 **Written against.** Commit `cd1089f` (the tag 0.3.0 is `59b47cc`; no code or test has changed
-since). Line numbers below are of that commit.
+since). Line numbers below are of that commit; in the files named above they will have moved.
+Revised 2026-12-29: rows 3 and 4 of step 5 went to `013 / input-store`, step 3.
 **Size.** M, in ten steps. Steps 1 to 9 need nothing but this package. Step 10 waits for the
 acceptance of RFC 018.
 **Report.** [report-template.md](./report-template.md). **Accepted when.**
@@ -86,12 +89,14 @@ finding that shows a defect in behaviour is reported, not only silenced.
 
 ### Step 5 — A build that does not depend on its host
 
+Two more causes of this kind, an archive picked from the cache by the first matching name and
+unpacked trees restored from the Actions cache unchecked, are removed by `013 / input-store`,
+step 3. If either is still there when this step starts, stop and report.
+
 | # | Today | Becomes |
 |---|---|---|
 | 1 | `openwrt/build-image.sh:95`: the overlay is collected in a directory from `mktemp -d` (mode 0700) and copied onto the image's root with its modes | The build scripts set `umask 022` at their top. The overlay's root is 0755. Every directory and file placed in the overlay has a mode the script sets, not one it inherited |
 | 2 | `openwrt/build-image.sh:113`: `patch -s`. The second hunk of the carried patch applies at an offset, and GNU patch leaves `ap.uc.orig` in the overlay | The patch is refreshed against the file of the locked package so that it applies exactly. It is applied with no fuzz and no backup file, and the build stops when `patch` reports an offset or a fuzz. The build also stops when the overlay holds a file ending in `.orig` or `.rej` |
-| 3 | `openwrt/build-mips.sh:52–61`: the SDK is the first directory in the cache that matches `openwrt-sdk-*` | The directory the lock's archive unpacks to. A directory from another archive is not used. The same for `ensure_archive` in `openwrt/lib.sh:40–51`, which takes the first match of a glob |
-| 4 | `ci.yml:111–114, 138–143`: the unpacked SDK and Image Builder trees are restored from the Actions cache and used without a check; only the archive was hash-checked, once | Only archives are cached. Each run checks the archive's hash against the lock and unpacks it |
 
 The refreshed patch keeps its header; the header's "Applies to" line names the point release it
 was refreshed against. The header's removal condition is re-read in package
@@ -202,6 +207,7 @@ Do not start before [RFC 018](../../../proposed/018-amendments-from-implementati
 
 | Not here | Where |
 |---|---|
+| The input store; where a build's files come from | Package `013 / input-store`, before this one |
 | OpenWrt 25.12.7 | Package `005 / baseline-25-12-7`, next |
 | Any change to what the daemon, the package's scripts or the UI do | Later packages |
 | The suites that are missing altogether: anything run as the daemon's user against the root side; a fresh image through first boot and Erase; the package on an untouched system; key rotation; failsafe | The acceptance tests of RFC 019 and RFC 020 |

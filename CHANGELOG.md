@@ -17,7 +17,10 @@ Towards 0.3.1, *Maintenance* (ROADMAP). No code has changed since 0.3.0.
 - The release procedure asks for both workflows green on the commit to be tagged, an upstream
   reading per release, and a rebuild on a second host before anything is signed.
 - RFC 001 and RFC 009 are in `rfcs/done/`. Work packages for the development team begin under
-  `rfcs/handoffs/`: `013 / ci-and-build-gates` and `005 / baseline-25-12-7`.
+  `rfcs/handoffs/`: `013 / input-store`, `013 / ci-and-build-gates` and `005 / baseline-25-12-7`.
+- OpenWrt's package feed moved under the lock of 0.3.0, and the lock can no longer be fetched
+  from it. The owner decided the repair (2026-12-29): an input store of the project's own, which
+  returns a file given its SHA-256 and is the only thing a build reads (RFC 018 §1.9).
 
 ## 0.3.0 (2026-11-27)
 

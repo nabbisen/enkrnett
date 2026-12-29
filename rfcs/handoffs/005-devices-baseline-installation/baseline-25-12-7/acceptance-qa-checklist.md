@@ -22,10 +22,12 @@ reason; it is not marked met.
 | Step | Check |
 |---|---|
 | 1 | A package file with a wrong hash, placed in the local folder before a relock, does not reach the lock: shown. The package index's signature and the signature of `sha256sums` are verified, and a changed byte in either stops the script: shown. |
-| 2 | The six archives' hashes in the lock equal the verified `sha256sums` of 25.12.7; for `ramips/mt7621` they also equal the handoff's cross-check table, or the difference was reported before going on. |
+| 1 | Every file of the new lock is in the store: `store.sh check` passed on the directory and, after publication, on the address, before the commit that changes the lock was pushed. The report has both outputs. |
+| 2 | The hashes of the five archives a build reads in the lock equal the verified `sha256sums` of 25.12.7; for `ramips/mt7621` they also equal the handoff's cross-check table, or the difference was reported before going on. |
 | 3 | The report lists every changed package with both versions, explains every added or removed one, and gives the named components' versions. |
 | 4 | Either the patch is gone, with the two BSSIDs shown to differ without it; or it applies with no offset and no fuzz to the locked file and its header names 25.12.7. No image holds a `.orig` or `.rej` file. |
 | 5 | The VM boots 25.12.7: its own version output is in the report. |
+| 5 | The VM's image is built from a lock of its own and the store, with no feed. Every package it shares with `x86_64_generic` has the same version and hash in both locks, and CI checks that. OpenWrt's download host is unreachable for the whole `vm` job: shown once. No script but the relock contains or reads an address of OpenWrt. |
 | 6 | `tests/vm/run-all.sh` passes. Rows 1 to 5 of the handoff's table have their evidence in the report: the configuration lines, the stations' joins. Row 6 has the downloader's own output. Row 7 names every observation of M-6 and every row of M-8 part 1 with its result. |
 | 7 | The three figures, the daemon's hash and every image's size are in the report beside their budgets; none exceeds one. The image inspection passes; both device images were built twice and compared. |
 | 8 | The update from the tag `0.3.0` to this build ran on the VM; the report shows owner, key, settings and identifier before and after, and the update reported as done. |

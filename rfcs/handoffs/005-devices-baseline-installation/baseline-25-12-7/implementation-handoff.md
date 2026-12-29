@@ -3,9 +3,12 @@
 **RFC.** [`005-devices-baseline-installation`](../../../accepted/005-devices-baseline-installation.md);
 the lock is [RFC 013](../../../accepted/013-build-release-update.md) §3.
 **For release.** 0.3.1.
-**Comes after.** `013 / ci-and-build-gates`, steps 1 to 9: this package is the first to be built
-under those gates, and the image inspection is what shows a relock did what it should.
-**Written against.** Commit `cd1089f`. Line numbers below are of that commit.
+**Comes after.** `013 / input-store`, which gives the relock its store, and
+`013 / ci-and-build-gates`, steps 1 to 9: this package is the first to be built under those
+gates, and the image inspection is what shows a relock did what it should.
+**Written against.** Commit `cd1089f`. Line numbers below are of that commit; in
+`openwrt/*.sh` they will have moved. Revised 2026-12-29 for the input store (RFC 018 §1.9):
+steps 1, 2, 3 and 5.
 **Size.** M, in eight steps.
 **Report.** [report-template.md](./report-template.md). **Accepted when.**
 [acceptance-qa-checklist.md](./acceptance-qa-checklist.md).
@@ -20,6 +23,12 @@ each item with its source; read it first.
 
 The baseline stays 25.12 (ENK-BASE-001). This is a move inside it, and the first one: the way
 it is done here is the way a patch release will be done later.
+
+One thing to know before starting (upstream watch, 2026-12-29). A point release fixes the
+kernel and the target files only. The base packages come from the one feed of the series, as it
+is on the day it is read. So this package does not lock "the packages of 25.12.7": it locks the
+target files of 25.12.7 and the series' packages of the day of the relock, all read on one day.
+The lock states that day.
 
 ## 2. The steps
 
@@ -37,14 +46,18 @@ OpenWrt's own signature on what it reads.
 | 1 | The hash that enters the lock for a package is the one OpenWrt's package index gives for it, and the index's signature is verified with OpenWrt's keys as the Image Builder carries them. A file in the local folder that has another hash is replaced, and the script says so |
 | 2 | The `sha256sums` file of a target, from which the SDK's and the Image Builder's hashes are taken, is verified against the signature published beside it. The report names the key |
 
-If the platform's tools do not allow one of the two, stop this step and report what they do
-allow.
+| 3 | Every file the relock reads goes into the store directory by its hash (`013 / input-store`, step 4). The store of the new lock is published, and checked at its address, before the commit that changes the lock is pushed (ENK-BUILD-014). Its release is named `25.12.7-1` |
+
+If the platform's tools do not allow one of the first two, stop this step and report what they
+do allow. The publication of row 3 is arranged with the architect: the store repository is the
+owner's.
 
 ### Step 2 — The inputs
 
-`openwrt/lock/inputs.json`: `release`, `downloads`, and for each of the three targets
-(`ramips/mt7621`, `ramips/mt76x8`, `x86/64`) the SDK's and the Image Builder's URL and SHA-256,
-from the verified `sha256sums` of 25.12.7. `toolchain_dir_glob` if the toolchain's name changed.
+`openwrt/lock/inputs.json`, in the form `013 / input-store` gave it: `release`, `read_from`,
+`store`, and for each archive a build reads (three Image Builders; the SDKs of `ramips/mt7621`
+and `x86/64`) its file name, SHA-256 and where it was read from, from the verified `sha256sums`
+of 25.12.7. `toolchain_dir_glob` if the toolchain's name changed.
 
 For cross-checking only, as the download tree listed them on 2026-12-28 for `ramips/mt7621`:
 
@@ -80,11 +93,23 @@ The image build stops when the patch does not apply exactly (package `013 /
 ci-and-build-gates`, step 5). That stop is the signal for this step, not an obstacle to work
 around.
 
-### Step 5 — The test VM
+### Step 5 — The test VM, from the lock
 
 The VM's base image moves to 25.12.7: `tests/vm/image.sh`, `.github/workflows/vm.yml`, and
-whatever else names the point release as the thing in use. Steps 2 to 5 may be finished
-together; the trunk is green again at the end of step 5.
+whatever else names the point release as the thing in use.
+
+`tests/vm/image.sh:23–29, 44–47` assembles the VM's image from the feed of the day. The VM
+tests therefore run on whatever the series' feed holds that day, which need not be what the
+lock holds; and it is the last build that reads OpenWrt directly (ENK-BUILD-008).
+
+| # | Becomes |
+|---|---|
+| 1 | The VM's image has a package lock of its own, written by the same relock on the same day: the set of `x86_64_generic` and the tools the tests need (`tests/vm/image.sh:44`) |
+| 2 | `tests/vm/image.sh` builds from that lock and the store, as `openwrt/build-image.sh` does, with no feed |
+| 3 | Every package the VM's lock shares with `x86_64_generic` has the same version and hash in both: a check that CI runs |
+| 4 | In `vm.yml`, OpenWrt's download host is unreachable for the whole job |
+
+Steps 2 to 5 may be finished together; the trunk is green again at the end of step 5.
 
 ### Step 6 — What changed underneath, checked on the VM
 
@@ -131,6 +156,6 @@ of M1 to M3, the RFCs.
 |---|---|
 | Any change to the plan the daemon writes, the Wi-Fi modes included | A finding of step 6 goes to the architect |
 | The new options of 25.12.6 put to use (`sae-compat`, `transition_disable`) | A design question; not asked here |
-| The project's own copy of every package (ENK-BUILD-008 as RFC 018 words it) | Before anything is published |
+| The store tool and the builds that read it | Package `013 / input-store`, before this one |
 | OpenWrt's next major release | RFC 023, when its first release candidate exists |
 | The device | Nothing here needs the router |

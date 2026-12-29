@@ -29,7 +29,6 @@ reason; it is not marked met.
 | 3 | The job `audit` exists and fails on an advisory: shown by removing one line of the ignore list on a branch that is not pushed to the trunk, or in a local run, with the output in the report. The ignore list holds exactly the three identifiers, each with its reason and its removal step. `npm audit` runs for `ui/` and `tests/browser/`. |
 | 4 | `shellcheck` runs in CI at one version over the three groups of scripts. Every exclusion has a reason. |
 | 5 | The build scripts set the umask. The squashfs root directory of every built image has mode 0755. No image holds `ap.uc.orig`. The carried patch applies with no offset and no fuzz, and the build stops when it does not: shown with a deliberately shifted patch. |
-| 5 | The SDK and the Image Builder used are the ones the lock names: shown by a cache that holds another version's directory. CI caches no unpacked tree. |
 | 5 | The report compares the device images with those of 0.3.0 and finds exactly the two expected differences. |
 | 6 | The inspection runs on every image of the `images` job and fails the job. It reads the squashfs inside the image file. Rows 1 and 3 of its table were shown to fail on an image built before step 5. The list of paths that neither a package nor the overlay explains is in the script, with a reason each. |
 | 7 | `enkrnett-release sign` and `index --out` refuse an output that is one of their inputs, and a test shows the input unharmed. Nothing is deleted before the new file is complete. |

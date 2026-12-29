@@ -12,7 +12,7 @@ own here. A package is written `005 / name`.
 
 | Package | For release | Content | State |
 |---|---|---|---|
-| [`005 / baseline-25-12-7`](./baseline-25-12-7/implementation-handoff.md) | 0.3.1 | The lock moved from OpenWrt 25.12.5 to 25.12.7; the carried patch; what the point releases changed underneath, checked on the VM | **Written, held.** Written 2026-12-28 against commit `cd1089f`, to come after `013 / ci-and-build-gates` steps 1 to 9. Since that day the lock of 25.12.5 can no longer be fetched from OpenWrt (`docs/src/contributors/upstream-watch.md`); whether this package goes first, and where the project's own copy of the packages lives, is with the owner |
+| [`005 / baseline-25-12-7`](./baseline-25-12-7/implementation-handoff.md) | 0.3.1 | The lock moved from OpenWrt 25.12.5 to 25.12.7, its store published with it; OpenWrt's signatures verified by the relock; the test VM built from the lock; the carried patch; what the point releases changed underneath, checked on the VM | **Written, held** until `013 / input-store` and `013 / ci-and-build-gates` (steps 1 to 9) are accepted. Written 2026-12-28 against commit `cd1089f`; revised 2026-12-29 for the input store (RFC 018 §1.9) |
 
 The rules for every package are in the
 [handoff folder of RFC 013](../013-build-release-update/README.md#rules-for-every-package) and
