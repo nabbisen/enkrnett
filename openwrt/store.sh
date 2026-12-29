@@ -27,7 +27,10 @@
 #                                            in a draft of that name that an earlier run left.
 #                                            Refuses, before anything is created, more than 998
 #                                            files or a file of 2 GiB or more: what one release
-#                                            of the host takes.
+#                                            of the host takes. It is slow on purpose, 8 seconds
+#                                            from one upload to the next. An upload that fails by
+#                                            a fault of the host or the connection is tried three
+#                                            times; after a refusal nothing is sent again.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -205,9 +208,15 @@ cmd_index() {
 
 # ----- publish ---------------------------------------------------------------------------------
 
-# Uploads are at least this many seconds apart: the host allows 80 content-creating requests a
-# minute.
-UPLOAD_SPACING=1
+# At least this many seconds from the start of one request that creates or removes something to
+# the start of the next. The host documents, "in general", 80 requests that create content a minute
+# and 500 an hour, counted for the account; it does not say whether the upload of an asset is one,
+# and nothing tells how many are left. So an upload is taken as one: at 8 seconds, at most 450 an
+# hour, in one run or over several.
+PACE=${ENKRNETT_PUBLISH_PACE:-8}
+
+# An upload that fails by a fault of the host or the connection is tried this often in all.
+UPLOAD_ATTEMPTS=3
 
 # What one release of the host takes: 1000 assets, two of them INDEX.tsv and SOURCE.md, and each
 # under 2 GiB.
@@ -226,11 +235,51 @@ releases_of() {
 if item['tag_name'] == sys.argv[1]: print(item['id'], 'true' if item['draft'] else 'false', sep='\t')" "$TAG"
 }
 
-# create_draft -> the id of a new draft named $TAG
+# pace: returns when PACE seconds have passed since the start of the last request that created or
+# removed something, and takes now for the start of the next. LAST_SENT is in microseconds; a run
+# begins with its own start in it, so that the pace also holds from one run to the next.
+pace() {
+  local left=$((LAST_SENT + PACE * 1000000 - ${EPOCHREALTIME//[!0-9]/}))
+  [ "$left" -le 0 ] || sleep "$((left / 1000000)).$(printf '%06d' $((left % 1000000)))"
+  LAST_SENT=${EPOCHREALTIME//[!0-9]/}
+}
+
+# send ARG...: one request that creates or removes something, at its pace. $WORK/answer gets the
+# host's status line, headers and body, $WORK/error what gh says; STATUS is the HTTP status, empty
+# when no answer came. Not for a subshell: the pace is kept in a variable.
+send() {
+  local rc=0
+  pace
+  gh api "$@" -i > "$WORK/answer" 2> "$WORK/error" < /dev/null || rc=$?
+  STATUS=$(sed -n '1s|^HTTP/[0-9.]* \([0-9][0-9][0-9]\).*|\1|p' "$WORK/answer")
+  return "$rc"
+}
+
+# answer_header NAME -> the number in that header of the last answer, if it has one
+answer_header() { sed -n '1,/^\r\{0,1\}$/s/^'"$1"': *\([0-9][0-9]*\).*/\1/Ip' "$WORK/answer" | sed -n 1p; }
+
+# said: what the host said to the last request that failed, and how long to wait when it says so.
+said() {
+  local wait reset
+  cat "$WORK/error"
+  sed '1,/^\r\{0,1\}$/d' "$WORK/answer" | head -c 1000 || true
+  echo
+  wait=$(answer_header retry-after)
+  [ -z "$wait" ] || echo "publish: the host says to wait $wait seconds"
+  reset=$(answer_header x-ratelimit-reset)
+  if [ "$(answer_header x-ratelimit-remaining)" = 0 ] && [ -n "$reset" ]; then
+    echo "publish: the host says that its limit is reset at $(date -u -d "@$reset" +%FT%TZ)"
+  fi
+}
+
+# create_draft: a new draft named $TAG, its id in DRAFT_ID.
 create_draft() {
-  gh api --method POST "repos/$REPOSITORY/releases" -f "tag_name=$TAG" -f "name=$TAG" \
+  send --method POST "repos/$REPOSITORY/releases" -f "tag_name=$TAG" -f "name=$TAG" \
     -f "body=Input store of Enkrnett: the files of a lock, each named by its SHA-256. INDEX.tsv lists them; SOURCE.md says where their source is." \
-    -F draft=true -f make_latest=false --jq .id
+    -F draft=true -f make_latest=false \
+    || { said >&2; echo "publish: the draft could not be created; nothing is published" >&2; exit 1; }
+  DRAFT_ID=$(sed '1,/^\r\{0,1\}$/d' "$WORK/answer" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["id"])') \
+    || stop_publishing "the host's answer to the new draft cannot be read"
 }
 
 # require_only_release ID: returns once the list shows release ID, and only if no other release
@@ -276,10 +325,13 @@ while at < len(text):
 asset_sha() {
   local attempt got
   for ((attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++)); do
-    if got=$(gh api -H "Accept: application/octet-stream" "repos/$REPOSITORY/releases/assets/$1" | sha256sum); then
+    if got=$(gh api -H "Accept: application/octet-stream" "repos/$REPOSITORY/releases/assets/$1" 2> "$WORK/error" | sha256sum); then
       echo "${got%% *}"
       return 0
     fi
+    cat "$WORK/error" >&2
+    # A refusal is not asked again, here as at an upload.
+    ! grep -q 'HTTP 4[0-9][0-9]' "$WORK/error" || return 1
     [ "$attempt" -eq "$FETCH_ATTEMPTS" ] || sleep $((attempt * 2))
   done
   return 1
@@ -292,15 +344,41 @@ stop_publishing() {
   exit 1
 }
 
+# remove ASSET-ID
+remove() { send --method DELETE "repos/$REPOSITORY/releases/assets/$1" || { said >&2; return 1; }; }
+
+# remove_asset NAME: removes whatever the draft holds under NAME, in whatever state.
+remove_asset() {
+  local assets asset state name
+  assets=$(assets_of "$RELEASE") || stop_publishing "cannot read the assets of the draft"
+  while IFS=$'\t' read -r asset state name; do
+    [ "$name" = "$1" ] || continue
+    echo "removing from the draft, to be uploaded again: $name ($state)"
+    remove "$asset" || stop_publishing "cannot remove $name"
+  done <<< "$assets"
+}
+
 # upload FILE: an asset of release $RELEASE, named as the file is. By the release's id: an upload
 # by tag name would look the release up, and could find another one.
+# A fault of the host or the connection (an answer of the 500s, or none) is tried again, after what
+# the try left is removed. A refusal (the 400s) ends the run at once: the host's documentation says
+# that a client which goes on asking while it is limited may be banned.
 upload() {
-  local name
+  local name try
   name=$(basename "$1")
   echo "uploading $name"
-  gh api --method POST "https://uploads.github.com/repos/$REPOSITORY/releases/$RELEASE/assets?name=$name" \
-    -H "Content-Type: application/octet-stream" --input "$1" > /dev/null || stop_publishing "the upload of $name failed"
-  sleep "$UPLOAD_SPACING"
+  for ((try = 1; try <= UPLOAD_ATTEMPTS; try++)); do
+    ! send --method POST "https://uploads.github.com/repos/$REPOSITORY/releases/$RELEASE/assets?name=$name" \
+      -H "Content-Type: application/octet-stream" --input "$1" || return 0
+    said >&2
+    [[ "$STATUS" != 4?? ]] || stop_publishing "the host refused the upload of $name"
+    if [ "$try" -lt "$UPLOAD_ATTEMPTS" ]; then
+      echo "publish: the upload of $name failed; trying again" >&2
+      sleep $((try * 10))
+      remove_asset "$name"
+    fi
+  done
+  stop_publishing "the upload of $name failed $UPLOAD_ATTEMPTS times"
 }
 
 cmd_publish() {
@@ -310,6 +388,7 @@ cmd_publish() {
   [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "publish: a repository is OWNER/NAME: $REPOSITORY" >&2; exit 2; }
   [[ "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo "publish: not a tag name: $TAG" >&2; exit 2; }
   address="https://github.com/$REPOSITORY/releases/download/$TAG"
+  LAST_SENT=${EPOCHREALTIME//[!0-9]/}
 
   # What is to be published is complete and right before anything is created.
   require_directory "$dir"
@@ -343,7 +422,8 @@ cmd_publish() {
   fi
   if [ -z "$found" ]; then
     [ "$resume" != --resume ] || { echo "publish: there is no draft $TAG to go on in; nothing done" >&2; exit 1; }
-    id=$(create_draft) || { echo "publish: the draft could not be created" >&2; exit 1; }
+    create_draft
+    id=$DRAFT_ID
     require_only_release "$id"
   else
     [ "$(grep -c . <<< "$found")" -eq 1 ] || { echo "publish: not exactly one draft $TAG in $REPOSITORY; a person has to look" >&2; exit 1; }
@@ -375,7 +455,7 @@ cmd_publish() {
       fi
     fi
     echo "removing from the draft, to be uploaded again: $name ($state)"
-    gh api --method DELETE "repos/$REPOSITORY/releases/assets/$asset" < /dev/null || stop_publishing "cannot remove $name"
+    remove "$asset" || stop_publishing "cannot remove $name"
   done <<< "$assets"
 
   while IFS=$'\t' read -r sha names; do
@@ -401,8 +481,8 @@ cmd_publish() {
   done <<< "$assets"
 
   require_only_release "$id"
-  gh api --method PATCH "repos/$REPOSITORY/releases/$id" -F draft=false -f make_latest=false > /dev/null \
-    || stop_publishing "the release could not be published"
+  send --method PATCH "repos/$REPOSITORY/releases/$id" -F draft=false -f make_latest=false \
+    || { said >&2; stop_publishing "the release could not be published"; }
   echo "published: $count files of the lock, INDEX.tsv and SOURCE.md"
   echo "address for the lock: $address"
 }

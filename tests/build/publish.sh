@@ -63,17 +63,33 @@ mkdir -p "$T/store"
 cat > "$T/bin/gh" <<'EOF'
 #!/usr/bin/env python3
 # Enough of `gh` for openwrt/store.sh publish: one repository, kept in $GH/state.json.
+# It answers a request that creates or removes something as `gh api -i` does: status line, headers
+# and body, and its own word on stderr. $GH/fail-upload: "NAME STATUS TIMES", that upload fails so
+# often, with that HTTP status or with "none" for no answer, and leaves an unfinished asset.
+# $GH/refuse-download, $GH/refuse-publish: a 403 there. $GH/times: when each such request came.
 # $GH/fail-after-uploads: that many uploads succeed, the next is refused. $GH/damage: the name of
 # an upload whose bytes are stored wrong. $GH/lose: the name of an upload that is not stored.
 # $GH/fail-listing: the list of releases cannot be read. The list is behind, as the host's is:
 # $GH/lag: so many reads of the list do not show a release created after it was written; a
 # release's "hidden" in the state: the same for one that is there; "listed_as_draft": the list
 # calls it a draft whatever it is.
-import json, os, shutil, sys
+import json, os, shutil, sys, time
 GH = os.environ["GH"]
 args = sys.argv[1:]
 with open(f"{GH}/log", "a") as f:
     f.write(" ".join(a.replace("\n", " ") for a in args) + "\n")
+headers = args[-1:] == ["-i"]
+if headers:
+    del args[-1]
+    with open(f"{GH}/times", "a") as f:
+        f.write(f"{time.time()}\n")
+def answer(status, body="", extra=()):
+    assert headers, args
+    sys.stdout.write("".join(f"{line}\r\n" for line in (f"HTTP/2.0 {status} x", "Content-Type: application/json", *extra, "")) + body)
+def fail(status, message, extra=()):
+    answer(status, json.dumps({"message": message}), extra)
+    sys.stderr.write(f"gh: {message} (HTTP {status})\n")
+    sys.exit(1)
 state = json.load(open(f"{GH}/state.json")) if os.path.exists(f"{GH}/state.json") else {"tags": [], "releases": [], "next": 1}
 def save():
     json.dump(state, open(f"{GH}/state.json", "w"))
@@ -109,6 +125,8 @@ if args[:2] == ["api", "--paginate"]:
     else:
         sys.exit("stand-in: unknown query " + args[2])
 elif args[:2] == ["api", "-H"]:
+    if os.path.exists(f"{GH}/refuse-download"):
+        sys.exit("gh: You have exceeded a secondary rate limit (HTTP 403)")
     sys.stdout.buffer.write(open(f"{GH}/blob-{args[3].rsplit('/', 1)[1]}", "rb").read())
 elif args[0] == "api" and args[1].startswith("repos/") and args[2:] == ["--jq", ".draft"]:
     print("true" if release(args[1].rsplit("/", 1)[1])["draft"] else "false")
@@ -116,21 +134,23 @@ elif args[:3] == ["api", "--method", "DELETE"]:
     r, a = asset(args[3].rsplit("/", 1)[1])
     r["assets"].remove(a)
     save()
+    answer(204)
 elif args[:3] == ["api", "--method", "PATCH"]:
     r = release(args[3].rsplit("/", 1)[1])
     assert args[4:] == ["-F", "draft=false", "-f", "make_latest=false"], args
+    if os.path.exists(f"{GH}/refuse-publish"):
+        fail(403, "You have exceeded a secondary rate limit")
     r["draft"] = False
     state["tags"].append(r["tag_name"])
     save()
-    print("{}")
+    answer(200, "{}")
 elif args[:3] == ["api", "--method", "POST"] and args[3].startswith("repos/"):
     fields = dict(a.split("=", 1) for a in args[4:] if "=" in a)
     assert fields["draft"] == "true" and fields["make_latest"] == "false", args
-    assert args[-2:] == ["--jq", ".id"], args
     rid = new_id()
     state["releases"].append({"id": rid, "tag_name": fields["tag_name"], "draft": True, "assets": [], "hidden": number("lag")})
     save()
-    print(rid)
+    answer(201, json.dumps({"id": rid}))
 elif args[:3] == ["api", "--method", "POST"]:
     url, name = args[3].split("?name=")
     assert url.startswith("https://uploads.github.com/repos/owner/store/releases/") and url.endswith("/assets"), args
@@ -140,28 +160,41 @@ elif args[:3] == ["api", "--method", "POST"]:
     if os.path.exists(limit):
         left = int(open(limit).read())
         if left == 0:
-            sys.exit("stand-in: HTTP 403: You have exceeded a secondary rate limit")
+            fail(403, "You have exceeded a secondary rate limit", ["Retry-After: 60"])
         open(limit, "w").write(str(left - 1))
     if any(a["name"] == name for a in r["assets"]):
-        sys.exit("stand-in: an asset of that name exists: " + name)
+        fail(422, "Validation Failed: already_exists")
     aid = new_id()
+    order = f"{GH}/fail-upload"
+    if os.path.exists(order):
+        failing, status, times = open(order).read().split()
+        if failing == name and int(times) > 0:
+            open(order, "w").write(f"{failing} {status} {int(times) - 1}")
+            r["assets"].append({"id": aid, "name": name, "state": "starter"})
+            save()
+            if status == "none":
+                sys.exit("error connecting to uploads.github.com")
+            fail(int(status), "Error updating policy")
     if os.path.exists(f"{GH}/lose") and open(f"{GH}/lose").read() == name:
-        sys.exit(0)  # reported as uploaded, and not there
+        answer(201, "{}")  # reported as uploaded, and not there
+        sys.exit(0)
     shutil.copy(source, f"{GH}/blob-{aid}")
     if os.path.exists(f"{GH}/damage") and open(f"{GH}/damage").read() == name:
         open(f"{GH}/blob-{aid}", "a").write("x")
     r["assets"].append({"id": aid, "name": name, "state": "uploaded"})
     save()
+    answer(201, "{}")
 else:
     sys.exit("stand-in: unknown command " + " ".join(args))
 EOF
-# sleep records what it was asked for and returns at once.
-printf '#!/bin/sh\necho "sleep $*" >> "$GH/log"\n' > "$T/bin/sleep"
+# sleep records what it was asked for and returns at once; with REAL_SLEEP set it also sleeps.
+printf '#!/bin/sh\necho "sleep $*" >> "$GH/log"\n[ -z "${REAL_SLEEP:-}" ] || exec /bin/sleep "$@"\n' > "$T/bin/sleep"
 chmod +x "$T/bin/gh" "$T/bin/sleep"
 export GH="$T/gh"
 
 empty_repository() { rm -rf "$GH"; mkdir -p "$GH"; : > "$GH/log"; }
-publish() { : > "$GH/log"; run env PATH="$T/bin:$PATH" "$REPO/openwrt/store.sh" publish "$T/store" owner/store 9.9.9-1 "$@"; }
+# Without the pace, which has its own checks below.
+publish() { : > "$GH/log"; run env PATH="$T/bin:$PATH" ENKRNETT_PUBLISH_PACE=0 "$REPO/openwrt/store.sh" publish "$T/store" owner/store 9.9.9-1 "$@"; }
 changes() { grep -c '^api --method' "$GH/log" || true; }
 uploads() { sed -n 's/^api --method POST https:\/\/uploads[^?]*?name=\([^ ]*\) .*/\1/p' "$GH/log" | tr '\n' ' '; }
 # of STATEMENT: a value out of the stand-in's one release
@@ -179,7 +212,6 @@ publish
 expect "a whole run succeeds" test "$rc" -eq 0
 expect "it prints the address for the lock" says "https://github.com/owner/store/releases/download/9.9.9-1"
 expect "the files go first, then the index, then the document" test "$(uploads)" = "${first}INDEX.tsv SOURCE.md "
-expect "every upload is followed by a pause of a second" test "$(grep -A1 '^api --method POST https://uploads' "$GH/log" | grep -c '^sleep 1$')" -eq 5
 expect "the release is published" test "$(of "r['draft']")" = False
 expect "it holds five assets" test "$(of "len(r['assets'])")" -eq 5
 expect "every asset is read back before the release is published" test "$(sed -n '/--method PATCH/q; /^api -H/p' "$GH/log" | wc -l)" -eq 5
@@ -308,6 +340,80 @@ printf '%s' "$IB" > "$GH/lose"
 publish
 expect "a draft that lacks a file after the uploads is not published" test "$rc" -ne 0 -a "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
 expect "the run says so" says "does not hold exactly the files"
+
+# ----- a fault of the host or the connection is tried again -------------------------------------
+tries() { grep -c "^api --method POST https://uploads[^?]*?name=$1 " "$GH/log" || true; }
+removals() { grep -c -- '^api --method DELETE' "$GH/log" || true; }
+for status in 502 500 none; do
+  empty_repository
+  echo "$IB $status 1" > "$GH/fail-upload"
+  publish
+  expect "an upload answered with $status once is made again, and the publication ends" test "$rc" -eq 0 -a "$(of "r['draft']")" = False
+  expect "  that file twice, the others once" test "$(tries "$IB")" -eq 2 -a "$(uploads | wc -w)" -eq 6
+  expect "  after what the first try left is removed" test "$(removals)" -eq 1 -a "$(of "len(r['assets'])")" -eq 5
+  expect "  and after a wait" grep -qx 'sleep 10' "$GH/log"
+done
+empty_repository
+echo "$IB 502 2" > "$GH/fail-upload"
+publish
+expect "an upload that fails twice is made a third time" test "$rc" -eq 0 -a "$(tries "$IB")" -eq 3
+expect "  the wait growing" test "$(grep -E '^sleep (10|20)$' "$GH/log" | tr '\n' ' ')" = "sleep 10 sleep 20 "
+
+empty_repository
+echo "$IB 502 9" > "$GH/fail-upload"
+publish
+expect "an upload that fails three times stops the run" test "$rc" -ne 0 -a "$(tries "$IB")" -eq 3
+expect "  what was left removed before the second and the third try" test "$(removals)" -eq 2
+expect "  nothing is published" test "$(of "r['draft']")" = True -a "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
+expect "  the run says what the host said" says "Error updating policy (HTTP 502)"
+expect "  and that --resume goes on" says "--resume"
+
+# ----- a refusal is never asked again -----------------------------------------------------------
+# last_request NAME: after the upload of NAME the run sends and asks nothing.
+last_request() { [ "$(sed -n "/?name=$1 /,\$p" "$GH/log" | grep -c '^api ')" -eq 1 ]; }
+for status in 422 403 429; do
+  empty_repository
+  echo "$IB $status 9" > "$GH/fail-upload"
+  publish
+  expect "an upload answered with $status stops the run" test "$rc" -ne 0 -a "$(of "r['draft']")" = True
+  expect "  sent once, and nothing after it" last_request "$IB"
+  expect "  nothing is removed" test "$(removals)" -eq 0
+  expect "  the run says what the host said" says "(HTTP $status)"
+  expect "  and that --resume goes on" says "--resume"
+done
+empty_repository
+echo 2 > "$GH/fail-after-uploads"
+publish
+expect "it says how long to wait when the host says so" says "the host says to wait 60 seconds"
+
+empty_repository
+touch "$GH/refuse-publish"
+publish
+expect "a refused publication stops the run" test "$rc" -ne 0 -a "$(grep -c -- '--method PATCH' "$GH/log")" -eq 1
+expect "  with what the host said" says "secondary rate limit"
+
+empty_repository
+touch "$GH/refuse-download"
+publish
+expect "a refused download is not asked again" test "$rc" -ne 0 -a "$(grep -c '^api -H' "$GH/log")" -eq 1
+expect "  and nothing is published" test "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
+
+# ----- the pace ----------------------------------------------------------------------------------
+# With the pace as it is, sleep standing still: before each request that creates or removes
+# something, the rest of 8 seconds since the last one, the run's start the first time.
+empty_repository
+run env PATH="$T/bin:$PATH" "$REPO/openwrt/store.sh" publish "$T/store" owner/store 9.9.9-1
+requests=$(grep -c '^api --method' "$GH/log")
+waits=$(awk '/^api --method/ { if (last ~ /^sleep (7\.[0-9]+|8\.000000)$/) n++ } { last = $0 } END { print n + 0 }' "$GH/log")
+expect "each of the seven requests that create something waits its turn" test "$rc" -eq 0 -a "$requests" -eq 7 -a "$waits" -eq 7
+# And kept in time, with a pace of a second: from one such request to the next, a second or more.
+empty_repository
+run env PATH="$T/bin:$PATH" ENKRNETT_PUBLISH_PACE=1 REAL_SLEEP=1 "$REPO/openwrt/store.sh" publish "$T/store" owner/store 9.9.9-1
+expect "the requests are that far apart" python3 -c "
+import sys
+t = [float(x) for x in open('$GH/times').read().split()]
+# The stand-in notes the time when it has started, which is not exactly when the request left.
+sys.exit(0 if len(t) == 7 and min(b - a for a, b in zip(t, t[1:])) > 0.9 else 1)"
 
 # ----- what is refused before anything is created ----------------------------------------------
 empty_repository

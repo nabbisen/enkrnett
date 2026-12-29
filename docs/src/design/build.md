@@ -173,10 +173,19 @@ not read the store yet.
 | # | What happens |
 |---|---|
 | 1 | The directory passes `check`; the files are no more than 998 and each under 2 GiB, which is what one release takes; `INDEX.tsv` and `SOURCE.md` are made. A published release or a tag of that name is refused, and so is a draft of that name without `--resume` |
-| 2 | The release is created as a draft. Every file of the lock is uploaded under its hash, a second apart, then the two named files. The host's list of releases is seconds behind what it holds, so the draft's id comes from its creation, uploads go to that id, and the run stops when the list then shows a second release of the name |
+| 2 | The release is created as a draft. Every file of the lock is uploaded under its hash, then the two named files, slowly (below). The host's list of releases is seconds behind what it holds, so the draft's id comes from its creation, uploads go to that id, and the run stops when the list then shows a second release of the name |
 | 3 | Every asset of the draft is downloaded and checked against the lock. Only then is the release published, not marked as latest, and the address for the lock printed |
 
-A run that stops, at a refusal for a rate limit or otherwise, leaves the draft. `--resume` keeps
+**Pace, faults and refusals.** The host documents limits on requests that create content, of
+80 a minute and 500 an hour for an account, does not say whether an upload counts, and offers no
+way to ask how many are left. The tool takes it that an upload counts and lets at least 8 seconds
+pass from the start of one request that creates or removes something to the start of the next: at
+most 450 an hour. A publication of several hundred files takes more than an hour. An upload that
+fails by a fault of the host or the connection is tried three times in all, after what the failed
+try left is removed. A refusal (an HTTP status of the 400s: a limit, a missing right, a name that
+is taken) ends the run at once, with what the host said; nothing refused is asked again.
+
+A run that stops leaves the draft. `--resume` keeps
 the assets that are complete and have the bytes their names say, removes and uploads again those
 that do not, makes the two named files again, and stops without changing anything when the draft
 holds something else. A published release is never touched.
