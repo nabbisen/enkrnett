@@ -157,7 +157,7 @@ def cmd_noticed(lock_dir):
     if missing:
         sys.exit(
             "source: these packages state no licence and have no notice (openwrt/lock/notices/ and "
-            f"notices.json, written by a person): {', '.join(missing)}"
+            f"notices.json, written from the owner's decision): {', '.join(missing)}"
         )
 
 
