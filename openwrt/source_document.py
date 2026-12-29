@@ -17,8 +17,8 @@ import sys
 
 PROJECT = "https://github.com/nabbisen/enkrnett"
 NOT_STATED = "Not stated: see below"
-AT_RELEASE = "The release's revision"
-FROM_FEED = "The feed: the second tree, or earlier"
+AT_RELEASE = "The release's tree"
+FROM_FEED = "The feed's tree, or an earlier revision"
 
 
 def refuse(message):
@@ -109,12 +109,12 @@ def how_exact(lock, when):
         "## How exact this is",
         "",
         "OpenWrt records the revision that built the Image Builders, the SDKs and the packages of the",
-        f"targets: `{lock.target_revision}`. The first tree is that revision.",
+        f"targets: `{lock.target_revision}`. The release's tree is that revision.",
         "",
-        "OpenWrt records no revision for a package of the feed. Each was built at the second tree's",
-        f"revision or at an earlier one of the branch `{lock.branch}`. When {when} was made, the version",
-        "that each recipe states in the second tree was compared with the version of the package here,",
-        "and they were equal for every package. A recipe that was changed without a change of its",
+        "OpenWrt records no revision for a package of the feed. Each was built at the revision of the",
+        f"feed's tree, or at an earlier one of the branch `{lock.branch}`. When {when} was made, the",
+        "version that each recipe states in the feed's tree was compared with the version of the package",
+        "here, and they were equal for every package. A recipe that was changed without a change of its",
         "version would not have been noticed.",
     ]
 
@@ -166,7 +166,7 @@ IF_WRONG = [
 def store_document(lock_dir, tag):
     lock = Lock(lock_dir)
     release, series = lock.inputs["release"], lock.inputs["baseline"]
-    first, second = lock.trees
+    released, feed = lock.trees
     out = [
         "# The source of the files in this release",
         "",
@@ -188,14 +188,16 @@ def store_document(lock_dir, tag):
     ]
     rows = [
         (
-            f"OpenWrt's source tree at the revision of OpenWrt {release}: commit `{first['commit']}`",
-            f"`{first['file']}`",
-            f"`{first['sha256']}`",
+            f"**The release's tree:** OpenWrt's source tree at the revision of OpenWrt {release}, "
+            f"commit `{released['commit']}`",
+            f"`{released['file']}`",
+            f"`{released['sha256']}`",
         ),
         (
-            f"OpenWrt's source tree at the revision that bounds the feed's packages: commit `{second['commit']}`",
-            f"`{second['file']}`",
-            f"`{second['sha256']}`",
+            "**The feed's tree:** OpenWrt's source tree at the revision that bounds the feed's packages, "
+            f"commit `{feed['commit']}`",
+            f"`{feed['file']}`",
+            f"`{feed['sha256']}`",
         ),
     ]
     for target, records in sorted(lock.record["targets"].items()):
@@ -209,13 +211,17 @@ def store_document(lock_dir, tag):
     out += table(("What", "File name", "SHA-256"), rows)
     out += [
         "",
-        "A tree holds the recipe of every package, in the directory the table of packages names, with",
-        "`feeds/base/` read as `package/`. Beside a recipe lie the patches OpenWrt applies. A recipe",
-        "names the archive of the original source by its SHA-256 (`PKG_HASH` or `PKG_MIRROR_HASH`), and",
-        "that archive is in this release under that number. The kernel's archive is named in the same",
-        "way in `target/linux/generic/`.",
+        "A tree holds the recipe of each package of the table below, in the directory the table names,",
+        "with `feeds/base/` read as `package/`. Beside a recipe lie the patches OpenWrt applies.",
         "",
-        f"A tree archive can be made again from OpenWrt's repository (`{lock.record['repository']}`) and compared:",
+        "Where a package is built from an archive of original source, its recipe names that archive by",
+        "its SHA-256 (`PKG_HASH` or `PKG_MIRROR_HASH`), and the archive is in this release under that",
+        "number. The other packages are built from files of the tree itself; or from the kernel, whose",
+        "archive is named in the same way in `target/linux/generic/`; or from the compiler and the C",
+        "library, whose archives are named in `toolchain/`.",
+        "",
+        "A tree archive can be made again from OpenWrt's repository and compared. The repository is",
+        f"`{lock.record['repository']}`.",
         "",
         "```",
         "git -c tar.umask=0022 archive --format=tar --prefix=openwrt-<commit>/ <commit> | sha256sum",
@@ -234,7 +240,7 @@ def store_document(lock_dir, tag):
             "## The Image Builders and SDKs",
             "",
             f"Each is OpenWrt's own build output for its target at revision `{lock.target_revision}`. Its source",
-            "is the first tree, and the archives that OpenWrt's build fetches for that tree under the",
+            "is the release's tree, and the archives that OpenWrt's build fetches for that tree under the",
             "target's configuration. All of them are in this release.",
             "",
         ]

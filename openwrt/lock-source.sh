@@ -91,7 +91,8 @@ tree() {
   sha=$(sha256sum < "$WORK/trees/$file")
   printf '%s\t%s\t%s\n' "$commit" "$file" "${sha%% *}" >> "$WORK/trees.tsv"
   tar -xf "$WORK/trees/$file" -C "$dir" --no-same-owner
-  # Every SHA-256 the tree's recipes name.
+  # "A recipe names this SHA-256", as this tool and its record say it, means that the number stands
+  # somewhere in the tree. Every such number of the tree is listed.
   # git grep ends with 1 when it finds nothing: then the list is empty, and every archive unnamed.
   { git -C "$GIT" grep -hoIE '[0-9a-f]{64}' "$commit" || [ $? -eq 1 ]; } | LC_ALL=C sort -u > "$WORK/named-$commit"
   echo "  $file  ${sha%% *}"
