@@ -27,7 +27,9 @@ operator. The design is `docs/src/design/build.md` §7 and `release.md`; this pa
    - `openwrt/lock/inputs.json`: the Image Builder and SDK archives with their SHA-256, the Rust
      nightly, the Node major, the squashfs settings, the budgets; edited by hand.
    - `openwrt/lock/packages/<profile>.json`: the OpenWrt packages the image of each profile
-     installs, with version, path and SHA-256. Regenerated with
+     installs, with version, path and SHA-256, and what each package states of itself: the
+     directory of its recipe in OpenWrt's source and its licence; at the head, the day the feed
+     was read and the revisions that bound what built them (RFC 018 §1.9). Regenerated with
      `openwrt/lock-packages.sh PROFILE --apk ENKRNETT.apk` when the baseline moves or a profile's
      package list changes; the diff is reviewed like code. The script reads the live feeds this
      once; every build afterwards reads only the lock.
@@ -67,7 +69,7 @@ The artifact `enkrnett-release-unsigned` is the release directory without signat
 | `SHA256SUMS`, `SHA512SUMS` | Of every image |
 | `lock/` | `inputs.json`, `packages/*.json`, `Cargo.lock`, `ui-package-lock.json`, `patches/`, with their own `SHA256SUMS` |
 | `build-report.md` | The table the release notes copy: image, size, hash, built twice identical or not |
-| `source-offer.md` | The written offer of source (ENK-BUILD-012): OpenWrt's tag and revision, the feed commits, where the packages came from, the carried patches, Enkrnett's own source |
+| `source-offer.md` | The written offer of source (ENK-BUILD-012), made from the lock by `openwrt/source_offer.py`: OpenWrt's branch, the revision of the point release and the bound for the feed's packages; every package with its recipe directory and licence; the archives; where the binary files are; the carried patches, Enkrnett's own source |
 
 The `vm` workflow builds the x86-64 successor images the same way (from the lock, through
 `tests/vm/successor.sh`) and installs them on the test VM, so the release build path is

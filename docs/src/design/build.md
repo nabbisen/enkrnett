@@ -109,7 +109,7 @@ hash-recorded inputs. What exists, script by script; the procedure is
 | File | Records | Changed by |
 |---|---|---|
 | `openwrt/lock/inputs.json` | Per target the Image Builder and SDK archive URL and SHA-256; the release's download tree (`openwrt.downloads`); the Rust nightly, target, `build-std` flags; the Node major; the squashfs settings; the budgets; where the other locks are | Hand, on purpose |
-| `openwrt/lock/packages/<profile>.json` | Every OpenWrt package the image of that profile installs: name, version, path under the download tree, SHA-256; the three packages the Image Builder archive carries itself (`base-files`, `kernel`, `libc`), covered by the archive's hash; OpenWrt's own `version.buildinfo` revision and `feeds.buildinfo` commits, for the source offer | `openwrt/lock-packages.sh PROFILE --apk ENKRNETT.apk`: the pinned Image Builder resolves the profile's set (`make manifest`, reading the live feeds this once), each resolved package is fetched from the feed that lists it and hashed. A library the feed lists under its plain name and ships with an ABI suffix (`libubox` → `libubox20260213-….apk`) is matched by the suffix rule |
+| `openwrt/lock/packages/<profile>.json` | Every OpenWrt package the image of that profile installs: name, version, path under the download tree, SHA-256; the three packages the Image Builder archive carries itself (`base-files`, `kernel`, `libc`), covered by the archive's hash. For each of them `origin` (the directory of the package's recipe) and `license`, as the package states them (`null` where it states none); `read_on`, the day the feed was read; and `source`: the branch, the point release's revision, the last commit of the branch not after the end of `read_on` (UTC), and the revisions of any other feed a locked file comes from. For the source offer | `openwrt/lock-packages.sh PROFILE --apk ENKRNETT.apk`: the pinned Image Builder resolves the profile's set (`make manifest`, reading the live feeds this once), each resolved package is fetched from the feed that lists it and hashed. A library the feed lists under its plain name and ships with an ABI suffix (`libubox` → `libubox20260213-….apk`) is matched by the suffix rule |
 | `Cargo.lock`, `ui/package-lock.json`, `openwrt/patches/*.patch` | The Rust and npm dependency trees; the carried fixes | Committed with the tree |
 
 The project's own package, `enkrnett`, is not in the package lock: it is what the release builds,
@@ -152,12 +152,39 @@ Checks that the version is the same in `Cargo.toml`, the package Makefile, `ui/p
 `tests/browser/package.json`; refuses images built with `--live`; copies the images, manifests and
 build reports; writes `SHA256SUMS` and `SHA512SUMS`; copies the lock (`inputs.json`, the package
 locks, `Cargo.lock`, the UI lock, the patches) with its own sums; writes `build-report.md` (the
-comparison table for the release notes) and `source-offer.md` (OpenWrt's tag and revision, the
-feed commits from the lock, where the binary packages came from, the carried patches, Enkrnett's
+comparison table for the release notes) and `source-offer.md` (made from the lock by
+`openwrt/source_offer.py`: OpenWrt's branch and revisions, every package with its recipe
+directory and licence, the archives, where the binary files are, the carried patches, Enkrnett's
 own source, how to ask for a copy); with `--sequence N --notes-url URL` also `index.json` for the
 signing host, with `min_free_kib` and `install_seconds` from each profile's `update` block. CI's
 `images` job uploads the directory as `enkrnett-release-unsigned`; the signatures are the
 signing host's (ENK-RLS-007).
+
+### The input store (`openwrt/store.sh`; RFC 018 §1.9)
+
+A store returns, for a SHA-256, the bytes that have it: `<store>/<64 hexadecimal digits>`, in a
+directory or at an `https://` address. `add` puts files into a directory under their hashes and
+never overwrites; `check` reads every file of the lock from a store, always from the store
+itself, and names each one that is missing, unreadable or wrong; `index` lists, for every hash
+and every place the lock says it was read from, the hash, size, file name and place. The builds do
+not read the store yet.
+
+`publish STORE-DIR REPOSITORY TAG` puts the lock's files into a release of a GitHub repository:
+
+| # | What happens |
+|---|---|
+| 1 | The directory passes `check`; `INDEX.tsv` and `SOURCE-OFFER.md` are made. A published release or a tag of that name is refused, and so is a draft of that name without `--resume` |
+| 2 | The release is created as a draft. Every file of the lock is uploaded under its hash, a second apart, then the two named files |
+| 3 | Every asset of the draft is downloaded and checked against the lock. Only then is the release published, not marked as latest, and the address for the lock printed |
+
+A run that stops, at a refusal for a rate limit or otherwise, leaves the draft. `--resume` keeps
+the assets that are complete and have the bytes their names say, removes and uploads again those
+that do not, makes the two named files again, and stops without changing anything when the draft
+holds something else. A published release is never touched.
+
+`openwrt/apk_record.py` reads what a package file states of itself (`apk adbdump` of the pinned
+Image Builder), for the record in the lock. The offer of source that `publish` puts beside the
+files is the one a release carries, with no part about Enkrnett itself.
 
 ### The CI job `images`
 
