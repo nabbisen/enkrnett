@@ -188,10 +188,15 @@ no workflow does. With the relock it is the only thing that reads OpenWrt (ENK-B
 |---|---|
 | 1 | **The trees.** Fetches each commit from OpenWrt's repository and writes it with `git -c tar.umask=0022 archive --format=tar --prefix=openwrt-<commit>/ <commit>`. Made twice, the bytes are the same: show it. (Tried by the architect with the two commits of the present lock: about 64 MB each) |
 | 2 | **The targets' records.** Fetches the three files of each target from the release's download tree and checks `version.buildinfo` against the lock |
-| 3 | **The point release.** In the first tree, unpacked, for each target: OpenWrt's `config.buildinfo` as the configuration, then OpenWrt's own `make download`. Every file it leaves in the download directory is a source archive. It builds two small host tools first (`tools/flock`, `tools/zstd`); nothing else is to be compiled |
+| 3 | **The point release.** In the first tree, unpacked, for each target: OpenWrt's `config.buildinfo` as the configuration, then OpenWrt's own `make download`, **and after it each of its four steps by itself** (`tools/download`, `toolchain/download`, `package/download`, `target/download`), each with its exit status checked. Every file this leaves in the download directory is a source archive. A few programs of the host are compiled first (`flock`, `zstd` and what they need, and what the configuration step builds); nothing for a target |
 | 4 | **The feed's packages.** In the second tree, unpacked: for each recipe directory that a package read from the feed states (`origin`; `feeds/base/X` is `package/X`), first the comparison of versions, in the form the package file carries, as OpenWrt's own metadata of the tree gives it; then OpenWrt's own download of that recipe |
 | 5 | **The notices.** For every entry of `notices.json` (below): the archive it names is in the record, and the notice file is byte for byte the named files of that archive. Stops otherwise |
 | 6 | Adds every file to the store directory with `store.sh add` and writes `source.json`. A second run over the same lock writes the same file |
+
+Why each step by itself: OpenWrt's `make download` joins its four steps so that only the last
+one's exit status is left, and it ends well although a fetch failed in an earlier one. The team
+found this in the first measurement, where an archive of 152 MB was missing after a run that
+had ended well. A record written on that status alone could lack a source.
 
 In step 3 of this table the configuration names packages of other feeds (the web interface of
 OpenWrt, for one). Those feeds are not there, so the lines fall away. That is right: no file of
@@ -206,8 +211,10 @@ has to go with it.
 | | |
 |---|---|
 | The text | `openwrt/lock/notices/<package>.txt`: the notice, word for word, as it stands in the source archive the package was built from. Nothing added, nothing left out |
-| Where it was read | `openwrt/lock/notices.json`, written by hand: for each package the `archive` (its SHA-256, as in `source.json`), the `members` (the files in it that the text is, in order), and `read_on` |
-| Who | A person, who has read the conditions and found that the package may be passed on. No tool writes a notice or chooses its file. If the conditions do not allow passing it on, stop and report: the package is then not to be in the lock |
+| Where it was read | `openwrt/lock/notices.json`: for each package the `archive` (its SHA-256, as in `source.json`), the `members` (the files in it that the text is, in order), and `read_on`, the day of the decision |
+| Who decides | The owner, on the architect's reading of the conditions: that the package may be passed on, and which files of the archive are its notice. No tool decides either, and neither does the team |
+| Who writes | The team, from that decision: the named files are taken out of the archive by a command, unchanged, and `notices.json` is written from the decision. The tool then compares them byte for byte, so nothing rests on the copying |
+| When the answer is no | The package is not to be in the lock. Stop and report |
 | Today | Three: `bnx2-firmware`, `i915-firmware-dmc`, `r8169-firmware`, of the collection `linux-firmware` in the version the lock names. Its file `WHENCE` says which licence file belongs to which firmware file. The report quotes the lines of `WHENCE` that were followed |
 
 **The document.** [source-document.md](./source-document.md) has its fixed words, for the store
@@ -239,6 +246,13 @@ repository is the owner's to create. The owner reads `SOURCE.md` as the tool mak
 anything is published: a release of the store cannot be changed afterwards. The publication is
 made from the branch as it stands after step 2a, with `publish` as you built it. The text of
 that repository's front page is [store-readme.md](./store-readme.md).
+
+**Rehearsed first.** The showing of step 2 was made with three small files. Before the real
+publication the same command is run once, whole, with the real files, against a private
+repository the architect names. It shows what the small showing could not: a listing of more
+than 100 files, files of hundreds of megabytes, the time, and whether the host refuses for a
+rate limit. The report gives each. A fault found there is repaired on the branch, and the
+rehearsal is made again under another tag.
 
 You then receive the store's address. Run `store.sh check ADDRESS` yourself and put the output
 in the report.

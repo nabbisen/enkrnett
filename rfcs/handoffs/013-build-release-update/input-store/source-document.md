@@ -11,6 +11,11 @@ both. The words below are the architect's and are taken over as they stand; a sl
 filled from the lock and the record of the source files. If a sentence turns out not to be true
 of what the tool finds, stop and report: the sentence is corrected here first.
 
+**Corrected 2026-12-29,** after the document was first read with the real record. The two trees
+have names, and "first" and "second" are gone. The paragraph on recipes said that every recipe
+of a tree has its archive in the release; that is true only of the packages the release holds,
+and not all of those are built from an archive.
+
 ## Rules for both
 
 | # | Rule |
@@ -44,19 +49,23 @@ lists each one with its size and its file name.
 
 | What | File name | SHA-256 |
 |---|---|---|
-| OpenWrt's source tree at the revision of OpenWrt {release}: commit `{release commit}` | `openwrt-{release commit}.tar` | `{sha256}` |
-| OpenWrt's source tree at the revision that bounds the feed's packages: commit `{bound commit}` | `openwrt-{bound commit}.tar` | `{sha256}` |
+| **The release's tree:** OpenWrt's source tree at the revision of OpenWrt {release}, commit `{release commit}` | `openwrt-{release commit}.tar` | `{sha256}` |
+| **The feed's tree:** OpenWrt's source tree at the revision that bounds the feed's packages, commit `{bound commit}` | `openwrt-{bound commit}.tar` | `{sha256}` |
 | OpenWrt's record of its build for {target}: the configuration | `config.buildinfo` | `{sha256}` |
 | The same: the other feeds and their revisions | `feeds.buildinfo` | `{sha256}` |
 | The same: the revision | `version.buildinfo` | `{sha256}` |
 
-A tree holds the recipe of every package, in the directory the table of packages names, with
-`feeds/base/` read as `package/`. Beside a recipe lie the patches OpenWrt applies. A recipe
-names the archive of the original source by its SHA-256 (`PKG_HASH` or `PKG_MIRROR_HASH`), and
-that archive is in this release under that number. The kernel's archive is named in the same
-way in `target/linux/generic/`.
+A tree holds the recipe of each package of the table below, in the directory the table names,
+with `feeds/base/` read as `package/`. Beside a recipe lie the patches OpenWrt applies.
 
-A tree archive can be made again from OpenWrt's repository (`{repository}`) and compared:
+Where a package is built from an archive of original source, its recipe names that archive by
+its SHA-256 (`PKG_HASH` or `PKG_MIRROR_HASH`), and the archive is in this release under that
+number. The other packages are built from files of the tree itself; or from the kernel, whose
+archive is named in the same way in `target/linux/generic/`; or from the compiler and the C
+library, whose archives are named in `toolchain/`.
+
+A tree archive can be made again from OpenWrt's repository and compared. The repository is
+`{repository}`.
 
 ```
 git -c tar.umask=0022 archive --format=tar --prefix=openwrt-<commit>/ <commit> | sha256sum
@@ -65,24 +74,24 @@ git -c tar.umask=0022 archive --format=tar --prefix=openwrt-<commit>/ <commit> |
 ## How exact this is
 
 OpenWrt records the revision that built the Image Builders, the SDKs and the packages of the
-targets: `{target revision}`. The first tree is that revision.
+targets: `{target revision}`. The release's tree is that revision.
 
-OpenWrt records no revision for a package of the feed. Each was built at the second tree's
-revision or at an earlier one of the branch `{branch}`. When this release was made, the version
-that each recipe states in the second tree was compared with the version of the package here,
-and they were equal for every package. A recipe that was changed without a change of its
+OpenWrt records no revision for a package of the feed. Each was built at the revision of the
+feed's tree, or at an earlier one of the branch `{branch}`. When this release was made, the
+version that each recipe states in the feed's tree was compared with the version of the package
+here, and they were equal for every package. A recipe that was changed without a change of its
 version would not have been noticed.
 
 ## Every package
 
 | Package | Version | Recipe directory | Licence, as the package states it | Built at |
 |---|---|---|---|---|
-| {name} | `{version}` | `{origin}` | {licence, or "Not stated: see below"} | {"The release's revision" or "The feed: the second tree, or earlier"} |
+| {name} | `{version}` | `{origin}` | {licence, or "Not stated: see below"} | {"The release's tree" or "The feed's tree, or an earlier revision"} |
 
 ## The Image Builders and SDKs
 
 Each is OpenWrt's own build output for its target at revision `{target revision}`. Its source
-is the first tree, and the archives that OpenWrt's build fetches for that tree under the
+is the release's tree, and the archives that OpenWrt's build fetches for that tree under the
 target's configuration. All of them are in this release.
 
 | File name | SHA-256 | What it is |

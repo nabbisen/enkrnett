@@ -32,6 +32,7 @@ One row per step. A step that was not done says why.
 | 1 The store tool (`main`) | | | | | |
 | 2 The record, `publish` (local branch) | | — | — | | |
 | 2a The source of what the store holds (local branch) | | — | — | | |
+| Hand-over: the rehearsal with the real files (repository, tag, time, the largest file, refusals) | — | — | — | — | |
 | Hand-over: `store.sh check ADDRESS` | — | — | — | — | |
 | 3 A build reads the store (local branch) | | — | — | | |
 | The branch proven: local runs; `ci` on the pull request; `vm` on the branch | | | | | |
@@ -73,7 +74,7 @@ Handed to the architect as soon as it is measured, before the rest of the step.
 | The files of the lock, inputs and source together, against the host's 998 | |
 | Time of the tool's run; time of `check` on the directory | |
 | What the host had to have for OpenWrt's `make download` to run | |
-| Was anything compiled besides `tools/flock` and `tools/zstd`? | |
+| What was compiled, and was any of it for a target? | |
 | Archives for which no recipe gave a SHA-256 | |
 | Archives that both trees name; archives only the second tree names | |
 | Was one of the four stops met? | |
