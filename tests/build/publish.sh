@@ -70,7 +70,8 @@ cat > "$T/bin/gh" <<'EOF'
 #!/usr/bin/env python3
 # Enough of `gh` for openwrt/store.sh publish: one repository, kept in $GH/state.json.
 # $GH/fail-after-uploads: that many uploads succeed, the next is refused. $GH/damage: the name of
-# an upload whose bytes are stored wrong. $GH/fail-listing: the list of releases cannot be read.
+# an upload whose bytes are stored wrong. $GH/lose: the name of an upload that is not stored.
+# $GH/fail-listing: the list of releases cannot be read.
 import json, os, shutil, sys
 GH = os.environ["GH"]
 args = sys.argv[1:]
@@ -130,6 +131,8 @@ elif args[:2] == ["release", "upload"]:
     if any(a["name"] == name for a in r["assets"]):
         sys.exit("stand-in: an asset of that name exists: " + name)
     aid = new_id()
+    if os.path.exists(f"{GH}/lose") and open(f"{GH}/lose").read() == name:
+        sys.exit(0)  # reported as uploaded, and not there
     shutil.copy(args[3], f"{GH}/blob-{aid}")
     if os.path.exists(f"{GH}/damage") and open(f"{GH}/damage").read() == name:
         open(f"{GH}/blob-{aid}", "a").write("x")
@@ -191,6 +194,18 @@ publish --resume
 expect "--resume without a draft is refused" test "$rc" -ne 0 -a "$(changes)" -eq 0
 
 empty_repository
+two='[{"id": 2, "tag_name": "9.9.9-1", "draft": true, "assets": []}, {"id": 3, "tag_name": "9.9.9-1", "draft": true, "assets": []}]'
+printf '{"tags": [], "releases": %s, "next": 3}' "$two" > "$GH/state.json"
+publish --resume
+expect "two drafts of one name are for a person to sort out" test "$rc" -ne 0 -a "$(changes)" -eq 0
+
+empty_repository
+run env PATH="$T/bin:$PATH" "$REPO/openwrt/store.sh" publish "$T/store" owner/store 'a b'
+expect "what is no tag name is refused" test "$rc" -eq 2 -a ! -s "$GH/log"
+run env PATH="$T/bin:$PATH" "$REPO/openwrt/store.sh" publish "$T/store" store 9.9.9-1
+expect "what is no OWNER/NAME is refused" test "$rc" -eq 2 -a ! -s "$GH/log"
+
+empty_repository
 touch "$GH/fail-listing"
 publish
 expect "releases that cannot be read are not taken for none" test "$rc" -ne 0 -a "$(changes)" -eq 0
@@ -243,6 +258,12 @@ publish
 expect "wrong bytes in the draft are not published" test "$rc" -ne 0 -a "$(of "r['draft']")" = True
 expect "the run names them" says "wrong bytes in the draft: $ONE"
 expect "no publication was asked for" test "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
+
+empty_repository
+printf '%s' "$IB" > "$GH/lose"
+publish
+expect "a draft that lacks a file after the uploads is not published" test "$rc" -ne 0 -a "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
+expect "the run says so" says "does not hold exactly the files"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "publish: every check passed"; else echo "publish: $failures checks FAILED"; exit 1; fi
