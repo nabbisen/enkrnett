@@ -16,16 +16,25 @@ have names, and "first" and "second" are gone. The paragraph on recipes said tha
 of a tree has its archive in the release; that is true only of the packages the release holds,
 and not all of those are built from an archive.
 
+**Corrected 2026-12-30,** after both documents were read as a stranger reads them. Three
+releases meet in them: OpenWrt's, the store's and Enkrnett's. "The release's tree" could be read
+as any of them, so the trees are now named after what they are. A release's `source.md` used
+the two names without saying what they name; it now names both trees itself. It gave the
+store's address as the lock holds it, which is the first part of a file's address and answers
+"not found" by itself; it now gives addresses of files. Rule 3 is said of the project's own
+words: a notice is printed as it stands.
+
 ## Rules for both
 
 | # | Rule |
 |---|---|
 | 1 | A sentence claims only what the lock and the record show. Nothing is said about what licences the programs inside an archive carry beyond what each package states of itself |
 | 2 | One spelling: "licence". The GNU licences are called by their own names where they are named at all |
-| 3 | The words "offer", "on request", a number of years, a medium and a shipment do not occur |
-| 4 | Every address is written out in full. "The project" has an address the first time it is named |
+| 3 | The project's own words do not contain "offer", "on request", a number of years, a medium or a shipment. A notice is printed as it stands, whatever its words: this rule is not applied to it |
+| 4 | Every address is written out in full, and is one that answers: the address of a file or of a page. The store's address as the lock holds it is the first part of a file's address and is never written alone. "The project" has an address the first time it is named |
 | 5 | The document is not made while a package that states no licence lacks its notice. It says which package |
 | 6 | A part whose table would be empty is left out with its heading, except *Packages that state no licence*: there the document says "None." |
+| 7 | "Release" alone is the release the document belongs to: the store's in `SOURCE.md`, Enkrnett's in `source.md`. Every other release is called by its name: "OpenWrt {release}", "release `{tag}` of the store" |
 
 ## `SOURCE.md`, in a release of the store
 
@@ -33,9 +42,9 @@ and not all of those are built from an archive.
 # The source of the files in this release
 
 This is release `{tag}` of the Enkrnett input store. It holds files of OpenWrt's {series}
-series, unchanged: the Image Builders and SDKs of OpenWrt {release}, packages of that release's
-targets, and packages of the series' feed as OpenWrt served them on {read_on} (UTC). It holds
-their source as well. This document says where each part of that source is.
+series, unchanged: the Image Builders and SDKs of OpenWrt {release}, packages of its targets,
+and packages of the series' feed as OpenWrt served them on {read_on} (UTC). It holds their
+source as well. This document says where each part of that source is.
 
 Enkrnett (https://github.com/nabbisen/enkrnett) built none of OpenWrt's files and changed
 none. The two archives of OpenWrt's source tree were made from OpenWrt's repository, in the way
@@ -49,14 +58,14 @@ lists each one with its size and its file name.
 
 | What | File name | SHA-256 |
 |---|---|---|
-| **The release's tree:** OpenWrt's source tree at the revision of OpenWrt {release}, commit `{release commit}` | `openwrt-{release commit}.tar` | `{sha256}` |
-| **The feed's tree:** OpenWrt's source tree at the revision that bounds the feed's packages, commit `{bound commit}` | `openwrt-{bound commit}.tar` | `{sha256}` |
+| **The tree of OpenWrt {release}:** OpenWrt's source tree at the revision of OpenWrt {release}, commit `{release commit}` | `openwrt-{release commit}.tar` | `{sha256}` |
+| **The tree of the feed:** OpenWrt's source tree at the revision that bounds the feed's packages, commit `{bound commit}` | `openwrt-{bound commit}.tar` | `{sha256}` |
 | OpenWrt's record of its build for {target}: the configuration | `config.buildinfo` | `{sha256}` |
 | The same: the other feeds and their revisions | `feeds.buildinfo` | `{sha256}` |
 | The same: the revision | `version.buildinfo` | `{sha256}` |
 
-A tree holds the recipe of each package of the table below, in the directory the table names,
-with `feeds/base/` read as `package/`. Beside a recipe lie the patches OpenWrt applies.
+Each tree holds the recipe of each package of the table below, in the directory the table
+names, with `feeds/base/` read as `package/`. Beside a recipe lie the patches OpenWrt applies.
 
 Where a package is built from an archive of original source, its recipe names that archive by
 its SHA-256 (`PKG_HASH` or `PKG_MIRROR_HASH`), and the archive is in this release under that
@@ -74,25 +83,25 @@ git -c tar.umask=0022 archive --format=tar --prefix=openwrt-<commit>/ <commit> |
 ## How exact this is
 
 OpenWrt records the revision that built the Image Builders, the SDKs and the packages of the
-targets: `{target revision}`. The release's tree is that revision.
+targets: `{target revision}`. The tree of OpenWrt {release} is that revision.
 
 OpenWrt records no revision for a package of the feed. Each was built at the revision of the
-feed's tree, or at an earlier one of the branch `{branch}`. When this release was made, the
-version that each recipe states in the feed's tree was compared with the version of the package
-here, and they were equal for every package. A recipe that was changed without a change of its
-version would not have been noticed.
+tree of the feed, or at an earlier one of the branch `{branch}`. When this release was made,
+the version of each package of the feed was compared with the version that its recipe states in
+the tree of the feed, and the two were equal for every package. A recipe that was changed
+without a change of its version would not have been noticed.
 
 ## Every package
 
 | Package | Version | Recipe directory | Licence, as the package states it | Built at |
 |---|---|---|---|---|
-| {name} | `{version}` | `{origin}` | {licence, or "Not stated: see below"} | {"The release's tree" or "The feed's tree, or an earlier revision"} |
+| {name} | `{version}` | `{origin}` | {licence, or "Not stated: see below"} | {"The tree of OpenWrt {release}" or "The tree of the feed, or an earlier revision"} |
 
 ## The Image Builders and SDKs
 
 Each is OpenWrt's own build output for its target at revision `{target revision}`. Its source
-is the release's tree, and the archives that OpenWrt's build fetches for that tree under the
-target's configuration. All of them are in this release.
+is the tree of OpenWrt {release}, and the archives that OpenWrt's build fetches for that tree
+under the target's configuration. All of them are in this release.
 
 | File name | SHA-256 | What it is |
 |---|---|---|
@@ -119,10 +128,15 @@ project: https://github.com/nabbisen/enkrnett/issues. Nothing private is needed 
 
 ## `source.md`, beside the images of a release of Enkrnett
 
-The title and the opening are its own. *How exact this is*, *Every package* (the packages of
-the released images only), *Packages that state no licence* and the last part are as above,
-with "this release" of the store read as the store's release it names. The parts *Carried
-patches* and *Enkrnett* stay as they are today, without the sentence of the offer.
+The title, the opening and *Where the source is* are its own. *How exact this is*, *Every
+package* (the packages of the released images only), *Packages that state no licence* and the
+last part are as above, with one change: where `SOURCE.md` says "When this release was made",
+`source.md` says "When release `{tag}` of the store was made". The parts *Carried patches* and
+*Enkrnett* stay as they are today, without the sentence of the offer.
+
+Its table names the two trees, because the parts below it use their names, and gives each
+address whole: `{store address}` is the address the lock holds, and a file of the store is at
+that address, a stroke and the file's SHA-256, the two named files at their names.
 
 ````markdown
 # The source of Enkrnett {version}
@@ -138,8 +152,10 @@ under *Carried patches*."} This document says where the source of each is.
 | Of | Where |
 |---|---|
 | Enkrnett | https://github.com/nabbisen/enkrnett, tag `{version}`. Licence: Apache-2.0 (`LICENSE`, `NOTICE`) |
-| The OpenWrt files | Release `{tag}` of the Enkrnett input store: {store address}. Its `SOURCE.md` names every file of the source, each under its SHA-256, beside the files the images were built from |
-| The record | `lock/` of this release names every file the images were built from, and `lock/source.json` every file of their source, by SHA-256 |
+| The OpenWrt files | Release `{tag}` of the Enkrnett input store. Its document names every file of the source, each under its SHA-256, beside the files the images were built from: {store address}/SOURCE.md |
+| **The tree of OpenWrt {release}:** OpenWrt's source tree at the revision of OpenWrt {release}, commit `{release commit}` | In that release of the store: {store address}/{sha256} |
+| **The tree of the feed:** OpenWrt's source tree at the revision that bounds the feed's packages, commit `{bound commit}` | In that release of the store: {store address}/{sha256} |
+| The record | `lock/` of this release names every file the images were built from, and `lock/source.json` every file of their source, by SHA-256. A file of the store is at {store address}/ followed by its SHA-256 |
 ````
 
 ## What the tool is given, and what it must refuse

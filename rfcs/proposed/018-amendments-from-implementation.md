@@ -299,7 +299,10 @@ place is one address in the lock. It can change without a change of this design.
 
 That host takes up to 1000 files in one release, and none of 2 GiB or more. The tool counts
 before it creates anything, and refuses a lock that does not fit. Where such a lock's store
-goes is decided when one is met.
+goes is decided when one is met. The host also limits how fast an account creates content, "in
+general" to 80 requests a minute and 500 an hour, and does not say whether the upload of a
+file counts. The tool takes it that it does and keeps below both, so that a publication takes
+longer than its transfer and does not depend on the answer.
 
 RFC 008 prefers OpenBSD for the mirror's host, and asks for the reason when it is not used. The
 reason: the project has no host of its own yet (open question 2 of RFC 013 is unanswered), and

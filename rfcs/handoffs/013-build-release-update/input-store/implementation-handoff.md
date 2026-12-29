@@ -125,14 +125,28 @@ step's work the one function and the table of every package stay.
 | # | Does |
 |---|---|
 | 1 | Runs `check STORE-DIR`. Refuses when a published release or a git tag named `TAG` exists in `REPOSITORY`. Refuses when a draft named `TAG` exists, unless `--resume` is given |
-| 2 | Creates the release `TAG` as a **draft**. Uploads every file of the lock as an asset named by its hash, not faster than one a second. Then `INDEX.tsv` (the output of `index`) and `SOURCE.md`, last |
+| 2 | Creates the release `TAG` as a **draft**. Uploads every file of the lock as an asset named by its hash, one after the other and not faster than the host allows (below). Then `INDEX.tsv` (the output of `index`) and `SOURCE.md`, last |
 | 3 | With `--resume`, in a draft: an asset that is complete and whose name is a hash of the lock stays. An asset that is incomplete, or whose bytes do not have the hash it is named by, is removed and uploaded again. The two named files are always made again. An asset that is none of these stops the run, which names it |
 | 4 | Downloads every asset of the draft and checks it against the lock |
 | 5 | Only then publishes the release, not marked as latest, and prints the address that goes into the lock: `https://github.com/REPOSITORY/releases/download/TAG` |
-| 6 | When the host refuses for the moment (a rate limit), it stops with the draft as it is and says that `--resume` goes on |
+| 6 | When the host refuses (an answer of the 400s: a limit, a right that is missing, a name that is taken), it stops at once with the draft as it is, prints what the host said, and says that `--resume` goes on. It never sends a refused request again by itself |
+| 7 | When an upload fails by the host's or the connection's fault (an answer of the 500s, or none), it removes what that try left in the draft under the file's name, whatever its state, waits, and tries again: three tries in all, then it stops as in row 6 |
 
 It never touches a published release, and removes nothing but a wrong or incomplete asset of a
 draft.
+
+**How fast.** The host documents two limits on requests that create content: "in general" 80 a
+minute and 500 an hour, counted for the account and not for the tool, and subject to change. It
+does not say whether the upload of an asset is such a request. The tool takes it as one, and
+puts at least 8 seconds between the start of one request that creates or removes something and
+the start of the next: at most 450 an hour, in one run or over several. A publication of the
+present lock then takes about an hour and a half. That is the price of a run that does not
+depend on a limit nobody can read off, and nobody waits for a publication. A lock of more than
+500 files could not be published in one run at any other pace.
+
+*Added 2026-12-30, after the rehearsal: row 7, row 6 said of every refusal, and the pace. One
+upload in 142 was answered with HTTP 502 there, and the team found the limit of 500 an hour in
+the host's documentation.*
 
 **Shown once by hand,** at the end of this step, whole: `publish` of the three small files of
 step 1's test to a scratch repository; a second run that is refused; a run that was interrupted
@@ -230,11 +244,17 @@ give the function a lock that names a store.
 
 **`publish`,** besides the new name of the document: before it creates anything it counts the
 files of the lock and refuses more than 998, or a file of 2 GiB or more, saying which limit.
+It keeps the pace and tries a failed upload again, as rows 6 and 7 of its table in step 2 say.
 
 **Tests,** under `tests/build/`, without a network: the document from a lock with a record and
 a notice; the refusal without the notice, naming the package; the refusal when the notice file
 differs from the archive's member by one byte; the refusal of `publish` at the limit; `check`
-failing on a missing source file as on a missing input.
+failing on a missing source file as on a missing input. For `publish`: an upload answered with
+a 500 once, which leaves an unfinished asset, is made again and the publication ends; one that
+fails three times stops the run; an answer of the 400s stops it with no second request; the
+pace is kept. And both documents are made from the lock of the repository itself and held
+against rules 3, 4 and 7 of the fixed words, the printed notices left out: the fixtures have
+no notice with the words of a real one.
 
 ### Hand-over — the first store is published (not the team's)
 
@@ -253,6 +273,13 @@ repository the architect names. It shows what the small showing could not: a lis
 than 100 files, files of hundreds of megabytes, the time, and whether the host refuses for a
 rate limit. The report gives each. A fault found there is repaired on the branch, and the
 rehearsal is made again under another tag.
+
+The rehearsal was made on 2026-12-29 and ended published, every file read back, after one
+`--resume`. What it found is in rows 6 and 7 of `publish`. Those rows change how a file is
+sent, and nothing of what is checked before a release is published, so the whole rehearsal is
+not made again for them. They are shown on the same repository with the small files of step 2:
+one publication by the tool as it then is, whole; and one refusal by the real host, an upload
+under a name the draft already holds, at which the tool stops at once and sends nothing again.
 
 You then receive the store's address. Run `store.sh check ADDRESS` yourself and put the output
 in the report.
