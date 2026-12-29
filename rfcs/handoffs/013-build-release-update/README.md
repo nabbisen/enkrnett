@@ -12,7 +12,7 @@ own here. A package is written `013 / name`.
 
 | Package | For release | Content | State |
 |---|---|---|---|
-| [`013 / input-store`](./input-store/implementation-handoff.md) | 0.3.1 | The project's own store of every OpenWrt file a build reads, addressed by hash; builds read it and nothing else; the lock's record of where its packages came from. **The repair of the trunk** | **Written 2026-12-29** against commit `cd1089f`, on the owner's decision of that day (D-25; RFC 018 §1.9); revised the same day after the development team's questions, before any work. First of all packages. Work may start |
+| [`013 / input-store`](./input-store/implementation-handoff.md) | 0.3.1 | The project's own store of every OpenWrt file a build reads, addressed by hash; builds read it and nothing else; the lock's record of where its packages came from. **The repair of the trunk** | **Written 2026-12-29** against commit `cd1089f`, on the owner's decision of that day (D-25; RFC 018 §1.9); revised the same day after the development team's questions, before any work. First of all packages. **In work.** Step 1 is on the trunk (`d0638a6`). Steps 1 and 2 were read on 2026-12-29: every row of the checklist applies except the showing of `publish` by hand, which is still to be made; not yet accepted to step 2 |
 | [`013 / ci-and-build-gates`](./ci-and-build-gates/implementation-handoff.md) | 0.3.1 | The gates of CI; a build that does not depend on its host; a release gate that can fail; third-party notices | **Written, held** until `013 / input-store` is accepted: it asks for green workflows at every step. Written 2026-12-28 against commit `cd1089f`; revised 2026-12-29, when two rows of its step 5 went to `013 / input-store` |
 
 ## Rules for every package

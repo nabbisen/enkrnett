@@ -33,6 +33,7 @@ One row per step. A step that was not done says why.
 | 2 The record, the offer, `publish` (local branch) | | — | — | | |
 | Hand-over: `store.sh check ADDRESS` | — | — | — | — | |
 | 3 A build reads the store (local branch) | | — | — | | |
+| The branch proven: local runs; `ci` on the pull request; `vm` on the branch | | | | | |
 | Steps 2 and 3 brought to `main`, one push | | | | | |
 | 4 The relock fills a store | | | | | |
 | 5 A release checks its store | | | | | |

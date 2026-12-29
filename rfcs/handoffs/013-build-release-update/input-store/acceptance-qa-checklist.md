@@ -43,7 +43,9 @@ reason; it is not marked met.
 | 3 | `ENKRNETT_STORE` naming a directory builds an image with the network off: shown once, locally, through the guard for heavy runs. |
 | 3 | In CI, OpenWrt's download host is unreachable in `mips`, in `images`, and in `vm` after the image step, and in each place a step fails the job when that host answers: the step was shown to fail, locally. No workflow caches a file or a tree of OpenWrt. No job has a credential for the store. |
 | 3 | With one file removed from a local store directory, the build stops and names the hash and the file. It does not fetch it from anywhere else. |
-| 3 | Steps 2 and 3 reached `main` in one push, after the store was public. |
+| 3 | Before the push: `build-mips.sh`, the images of all three profiles and the VM chain ran locally from the store; `ci` was green on the branch's pull request and `vm` green on the branch, on the commit that was then pushed. |
+| 3 | Steps 2 and 3 reached `main` in one push, without a merge commit, after the store was public. The branch is gone from the public repository. |
+| 4 | A package whose recipe directory is not under `feeds/base/` stops the relock, which names it: shown with a fixture. |
 | 4 | The relock fetches every file in its run and adds it to the store by hash; a file of the same name left by an earlier run is not used: shown with a planted file of other bytes. |
 | 4 | A relock of one profile was run and not committed; the report says how its result differs from the committed lock. |
 | 4 | `releasing.md` §1 gives the order: relock, check the directory, publish, check the address, the address into the lock, then the commit. |

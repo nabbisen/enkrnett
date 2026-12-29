@@ -9,7 +9,9 @@ package says how, that section says what and why.
 below are of that commit.
 **Revised.** 2026-12-29, after the development team's questions on it and before any work: the
 order of the steps on the trunk, `publish`, where the tests run, the caches of CI, and the
-details the tables below now carry.
+details the tables below now carry. Again the same day, after the review of steps 1 and 2: the
+branch is proven by both workflows before it reaches `main`; what the relock does with a
+package of another feed.
 **Size.** M, in five steps, with one hand-over in the middle that is not the team's.
 **Report.** [report-template.md](./report-template.md). **Accepted when.**
 [acceptance-qa-checklist.md](./acceptance-qa-checklist.md).
@@ -43,12 +45,13 @@ only after the store is public (ENK-BUILD-014). Until then the trunk stays as it
 | Work | Where | `ci` afterwards | `vm` afterwards |
 |---|---|---|---|
 | Step 1 | `main` | `images` red for the known cause; every other job green, the new job included | Green |
-| Steps 2 and 3 | A local branch, never pushed. They cannot be made in steps that each leave the trunk working: a change of the lock files alone would cost `vm` its cache, and with it the last green workflow | — | — |
+| Steps 2 and 3 | A local branch. They cannot be made in steps that each leave the trunk working: a change of the lock files alone would cost `vm` its cache, and with it the last green workflow | — | — |
 | The hand-over | The branch, as it stands after step 2 | — | — |
+| The branch proven | The branch, pushed once the store is public and its address is in the lock | Green, on a pull request | Green, started by hand on the branch |
 | Steps 2 and 3, brought to `main` in one push | `main` | Green | Green |
 | Steps 4 and 5 | `main` | Green | Green |
 
-When `main` has moved under the branch, rebase the branch; it is local.
+When `main` has moved under the branch, rebase the branch.
 
 ## 2. The steps
 
@@ -209,8 +212,17 @@ and may; it is not required.
 Shown once, locally, through the guard for heavy runs: `ENKRNETT_STORE` names a directory, the
 network is off, and an image of one device profile builds.
 
-With this step the branch is brought to `main`, steps 2 and 3 in one push. After it both
-workflows are green.
+**Before the branch reaches `main`.** Both workflows change in this step, and a workflow can
+only be tried where it runs. So the branch is proven first, in this order.
+
+| # | What |
+|---|---|
+| 1 | Locally, from the store, through the guard for heavy runs, one at a time: `openwrt/build-mips.sh --package --twice`; the images of all three profiles; the VM chain as `vm.yml` runs it. The daemon has the hash it had |
+| 2 | The branch is pushed and a pull request opened for it, which runs `ci`. `vm` is started by hand on the branch. Nothing is pushed to `main` |
+| 3 | Both are green on the same commit. If one is not, the fix goes onto the branch and both run again |
+| 4 | `main` is moved to that commit in one push, without a merge commit. The pull request closes by that; the branch is removed from the public repository |
+
+After the push both workflows are green on `main`.
 
 ### Step 4 — The relock fills a store
 
@@ -222,6 +234,7 @@ workflows are green.
 | 1 | `lock-packages.sh:107–112`: a file already in the local folder under the right name is hashed into the lock without a download | Every file is fetched from the feed in this run and added to the store by its hash. Nothing is taken by name from an earlier run |
 | 2 | The `source` block is the target's `version.buildinfo` and `feeds.buildinfo` | The record of step 2, read from the packages. `read_on` is the UTC day of the run; `feed_revision_not_later_than` is the head of the branch as the run reads it from OpenWrt's repository |
 | 3 | The archives enter `inputs.json` by hand | They still do; `store.sh add` puts them into the same store directory |
+| 4 | — | A resolved package whose recipe directory is not under `feeds/base/` stops the relock, which names it. No locked file comes from another feed today; what `source.feeds` records for one is decided when one is wanted |
 
 The order of a relock, written into `docs/src/contributors/releasing.md` §1 in the same
 commit: relock; `store.sh check` on the directory; `store.sh publish`; `store.sh check` on the
