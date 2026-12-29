@@ -32,7 +32,6 @@ done
 [ -n "$OUT" ] || OUT="$ROOT/openwrt/out/release/$VERSION"
 BASELINE=$(lock_value "['openwrt']['baseline']")
 RELEASE=$(lock_value "['openwrt']['release']")
-DOWNLOADS=$(lock_value "['openwrt']['downloads']")
 
 echo "## the version in every place it is written"
 fail=0
@@ -96,45 +95,7 @@ EOF
 cat "$OUT/build-report.md" | sed -n 6,20p | sed 's/^/  /'
 
 echo "## the source offer (ENK-BUILD-012)"
-python3 - "$OUT" "$VERSION" "$BASELINE" "$RELEASE" "$DOWNLOADS" <<'EOF' > "$OUT/source-offer.md"
-import glob, json, sys
-out, version, baseline, release, downloads = sys.argv[1:]
-locks = [json.load(open(f)) for f in sorted(glob.glob(f"{out}/lock/packages/*.json"))]
-print(f"# Source offer for Enkrnett {version}\n")
-print(f"The firmware images of Enkrnett {version} contain OpenWrt {release} and packages from its feeds,")
-print("most of them under the GNU General Public License (version 2 or later) and other free software")
-print("licenses, together with Enkrnett itself (Apache License 2.0). This is the written offer of the")
-print("corresponding source code for every component whose license requires one.\n")
-print("## OpenWrt\n")
-revs = sorted({l["source"]["openwrt_revision"] for l in locks})
-print(f"- Release: OpenWrt {release}, revision {', '.join(revs)} (`version.buildinfo` of the release).")
-print(f"- Source: `https://git.openwrt.org/openwrt/openwrt.git`, tag `v{release}` (also on GitHub, `openwrt/openwrt`).")
-feeds = sorted({f for l in locks for f in l["source"]["feeds"]})
-print("- Package feeds at the commits the release was built from (`feeds.buildinfo`):")
-for f in feeds:
-    print(f"  - `{f}`")
-print(f"- Binary packages as installed: listed per device in `lock/packages/*.json` with version and SHA-256;")
-print(f"  the files were taken from `{downloads}/` (or the project's mirror of it).")
-print("- Build configuration: `config.buildinfo` beside each target's images at the address above.\n")
-print("## Carried patches\n")
-patches = sorted(glob.glob(f"{out}/lock/patches/*.patch"))
-if patches:
-    print("Applied to the files of the locked packages at image build (`openwrt/build-image.sh`); each")
-    print("header names its upstream commit and removal condition:\n")
-    for p in patches:
-        print(f"- `lock/patches/{p.split('/')[-1]}`")
-else:
-    print("None.")
-print("\n## Enkrnett\n")
-print(f"- Source: `https://github.com/nabbisen/enkrnett`, tag `{version}`; license Apache-2.0 (`LICENSE`, `NOTICE`).")
-print(f"- Every other input (Image Builder archive, Rust toolchain, Cargo and npm locks) is in `lock/`;")
-print("  `docs/src/contributors/releasing.md` says how the images are rebuilt from it.\n")
-print("## How to obtain the source\n")
-print("Everything above is public at the addresses given. Anyone who received these images and cannot")
-print("reach those addresses may ask the project (the repository's issue tracker) for a copy on a physical")
-print("medium at the cost of the medium and its shipping; the offer stands for three years from the")
-print("publication of this release.")
-EOF
+python3 "$ROOT/openwrt/source_offer.py" release "$OUT/lock" "$VERSION" > "$OUT/source-offer.md"
 sed -n 1,12p "$OUT/source-offer.md" | sed 's/^/  /'
 
 if [ -n "$SEQUENCE" ] && [ -n "$NOTES_URL" ]; then

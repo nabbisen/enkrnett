@@ -23,7 +23,7 @@ The integration tests start the daemon in-process on an ephemeral port against t
 and drive it over TCP; they take about two seconds.
 
 The build's own tools have tests of their own, one script each under `tests/build/`
-(`tests/build/store.sh`); they need no network, and CI runs them with none.
+(`tests/build/store.sh`, `publish.sh`, `record.sh`); they need no network, and CI runs them with none.
 
 ## Run the daemon against the mock platform
 

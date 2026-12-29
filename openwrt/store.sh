@@ -13,6 +13,14 @@
 #   openwrt/store.sh index STORE-DIR         one line for every hash of the lock and every place
 #                                            it was read from: hash, size, file name, place,
 #                                            separated by tabs, sorted by hash and then place.
+#   openwrt/store.sh publish STORE-DIR REPOSITORY TAG [--resume]
+#                                            puts the lock's files into release TAG of a GitHub
+#                                            repository (OWNER/NAME), with gh: a draft first, every
+#                                            asset named by its hash, then INDEX.tsv and
+#                                            SOURCE-OFFER.md; published, not as latest, only after
+#                                            every asset of the draft was downloaded and checked.
+#                                            A published release is never touched. --resume goes on
+#                                            in a draft of that name that an earlier run left.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -20,7 +28,7 @@ set -euo pipefail
 # again: that is an answer, and a wrong one.
 FETCH_ATTEMPTS=3
 
-usage() { echo "usage: $0 add STORE-DIR FILE... | check STORE | index STORE-DIR" >&2; exit 2; }
+usage() { echo "usage: $0 add STORE-DIR FILE... | check STORE | index STORE-DIR | publish STORE-DIR REPOSITORY TAG [--resume]" >&2; exit 2; }
 
 # lock_entries -> "hash<TAB>file name<TAB>place it was read from", one line for every hash and
 # place of the lock, sorted by hash and then place. A lock it cannot read is an error.
@@ -57,13 +65,25 @@ for sha, place in sorted(set(entries)):
 EOF
 }
 
+# one_per_hash < lock_entries -> "hash<TAB>names", one line for every hash
+one_per_hash() {
+  awk -F'\t' '
+    $1 != h { if (h != "") print h "\t" n; h = $1; n = $2; next }
+    index(", " n ", ", ", " $2 ", ") == 0 { n = n ", " $2 }
+    END { if (h != "") print h "\t" n }'
+}
+
 # require_directory STORE-DIR
 require_directory() {
   [ -d "$1" ] || { echo "store: no such directory: $1" >&2; exit 1; }
 }
 
 ADDING=""
-cleanup() { [ -z "$ADDING" ] || rm -f "$ADDING"; }
+WORK=""
+cleanup() {
+  [ -z "$ADDING" ] || rm -f "$ADDING"
+  [ -z "$WORK" ] || rm -rf "$WORK"
+}
 trap cleanup EXIT
 
 cmd_add() {
@@ -121,10 +141,7 @@ cmd_check() {
   esac
   list=$(lock_entries) || exit 1
   # One line for every hash, with every name the lock gives it.
-  files=$(awk -F'\t' '
-    $1 != h { if (h != "") print h "\t" n; h = $1; n = $2; next }
-    index(", " n ", ", ", " $2 ", ") == 0 { n = n ", " $2 }
-    END { if (h != "") print h "\t" n }' <<< "$list")
+  files=$(one_per_hash <<< "$list")
   while IFS=$'\t' read -r sha names; do
     total=$((total + 1))
     why=""
@@ -166,9 +183,169 @@ cmd_index() {
   return $status
 }
 
+# ----- publish ---------------------------------------------------------------------------------
+
+# Uploads are at least this many seconds apart: the host allows 80 content-creating requests a
+# minute.
+UPLOAD_SPACING=1
+
+# releases_of -> "id<TAB>true|false (draft)" for every release named $TAG, drafts included.
+releases_of() {
+  gh api --paginate "repos/$REPOSITORY/releases?per_page=100" | json_pages "
+if item['tag_name'] == sys.argv[1]: print(item['id'], 'true' if item['draft'] else 'false', sep='\t')" "$TAG"
+}
+
+# assets_of RELEASE-ID -> "asset id<TAB>state<TAB>name"
+assets_of() {
+  gh api --paginate "repos/$REPOSITORY/releases/$1/assets?per_page=100" | json_pages "
+print(item['id'], item['state'], item['name'], sep='\t')"
+}
+
+# json_pages BODY [ARG...]: the Python statement BODY run for every `item` of the JSON arrays on
+# stdin (gh prints one array for each page); the ARGs are its sys.argv[1:].
+json_pages() {
+  python3 -c '
+import json, sys
+body, sys.argv = sys.argv[1], sys.argv[1:]
+text, decoder, at = sys.stdin.read(), json.JSONDecoder(), 0
+while at < len(text):
+    if text[at].isspace():
+        at += 1
+        continue
+    page, at = decoder.raw_decode(text, at)
+    for item in page:
+        exec(body)
+' "$@"
+}
+
+# asset_sha ASSET-ID -> the SHA-256 of the asset's bytes as the host returns them
+asset_sha() {
+  local attempt got
+  for ((attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++)); do
+    if got=$(gh api -H "Accept: application/octet-stream" "repos/$REPOSITORY/releases/assets/$1" | sha256sum); then
+      echo "${got%% *}"
+      return 0
+    fi
+    [ "$attempt" -eq "$FETCH_ATTEMPTS" ] || sleep $((attempt * 2))
+  done
+  return 1
+}
+
+# stop_publishing MESSAGE: the draft stays as it is.
+stop_publishing() {
+  echo "publish: $1" >&2
+  echo "publish: the draft $TAG is left as it is; nothing is published. Run again with --resume to go on." >&2
+  exit 1
+}
+
+upload() {
+  echo "uploading $(basename "$1")"
+  gh release upload "$TAG" "$1" -R "$REPOSITORY" || stop_publishing "the upload of $(basename "$1") failed"
+  sleep "$UPLOAD_SPACING"
+}
+
+cmd_publish() {
+  local dir=$1 resume=$4 address list files refs found id draft assets asset state name sha names got unknown kept=" "
+  REPOSITORY=$2
+  TAG=$3
+  [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "publish: a repository is OWNER/NAME: $REPOSITORY" >&2; exit 2; }
+  [[ "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo "publish: not a tag name: $TAG" >&2; exit 2; }
+  address="https://github.com/$REPOSITORY/releases/download/$TAG"
+
+  # What is to be published is complete and right before anything is created.
+  require_directory "$dir"
+  cmd_check "$dir" || { echo "publish: the store directory does not pass the check; nothing done" >&2; exit 1; }
+  list=$(lock_entries) || exit 1
+  files=$(one_per_hash <<< "$list")
+  WORK=$(mktemp -d)
+  cmd_index "$dir" > "$WORK/INDEX.tsv"
+  python3 "$ROOT/openwrt/source_offer.py" store "$ROOT/openwrt/lock" "$address" > "$WORK/SOURCE-OFFER.md"
+
+  # A query that fails must not read as "there is none".
+  found=$(releases_of) || { echo "publish: cannot read the releases of $REPOSITORY; nothing done" >&2; exit 1; }
+  if grep -q $'\tfalse$' <<< "$found"; then
+    echo "publish: $REPOSITORY has a published release $TAG; it is not touched" >&2
+    exit 1
+  fi
+  refs=$(gh api --paginate "repos/$REPOSITORY/git/matching-refs/tags/$TAG" | json_pages "print(item['ref'])") \
+    || { echo "publish: cannot read the tags of $REPOSITORY; nothing done" >&2; exit 1; }
+  if grep -qxF "refs/tags/$TAG" <<< "$refs"; then
+    echo "publish: $REPOSITORY has a tag $TAG; nothing done" >&2
+    exit 1
+  fi
+  if [ -n "$found" ] && [ "$resume" != --resume ]; then
+    echo "publish: $REPOSITORY has a draft $TAG; --resume goes on in it; nothing done" >&2
+    exit 1
+  fi
+  if [ -z "$found" ]; then
+    [ "$resume" != --resume ] || { echo "publish: there is no draft $TAG to go on in; nothing done" >&2; exit 1; }
+    gh release create "$TAG" -R "$REPOSITORY" --draft --latest=false --title "$TAG" \
+      --notes "Input store of Enkrnett: the files of a lock, each named by its SHA-256. INDEX.tsv lists them; SOURCE-OFFER.md is the offer of source." \
+      || { echo "publish: the draft could not be created" >&2; exit 1; }
+    found=$(releases_of) || stop_publishing "cannot read the releases"
+  fi
+  [ "$(grep -c . <<< "$found")" -eq 1 ] || { echo "publish: not exactly one draft $TAG in $REPOSITORY; a person has to look" >&2; exit 1; }
+  IFS=$'\t' read -r id draft <<< "$found"
+  [ "$draft" = true ] || { echo "publish: release $TAG is not a draft; it is not touched" >&2; exit 1; }
+
+  # What the draft holds already. An asset nobody knows stops the run before anything is removed.
+  assets=$(assets_of "$id") || stop_publishing "cannot read the assets of the draft"
+  unknown=""
+  while IFS=$'\t' read -r asset state name; do
+    [ -n "$asset" ] || continue
+    case "$name" in
+      INDEX.tsv | SOURCE-OFFER.md) ;;
+      *) grep -q "^$name"$'\t' <<< "$files" && [[ "$name" =~ ^[0-9a-f]{64}$ ]] || unknown+=" $name" ;;
+    esac
+  done <<< "$assets"
+  [ -z "$unknown" ] || { echo "publish: the draft holds what is no file of the lock:$unknown; nothing done, a person has to look" >&2; exit 1; }
+  while IFS=$'\t' read -r asset state name; do
+    [ -n "$asset" ] || continue
+    if [[ "$name" =~ ^[0-9a-f]{64}$ ]] && [ "$state" = uploaded ]; then
+      got=$(asset_sha "$asset" < /dev/null) || stop_publishing "cannot download $name from the draft"
+      if [ "$got" = "$name" ]; then
+        kept+="$name "
+        continue
+      fi
+    fi
+    echo "removing from the draft, to be uploaded again: $name ($state)"
+    gh api --method DELETE "repos/$REPOSITORY/releases/assets/$asset" < /dev/null || stop_publishing "cannot remove $name"
+  done <<< "$assets"
+
+  while IFS=$'\t' read -r sha names; do
+    [[ "$kept" == *" $sha "* ]] || upload "$dir/$sha" < /dev/null
+  done <<< "$files"
+  upload "$WORK/INDEX.tsv"
+  upload "$WORK/SOURCE-OFFER.md"
+
+  echo "checking every asset of the draft"
+  assets=$(assets_of "$id") || stop_publishing "cannot read the assets of the draft"
+  local expected present
+  expected=$({ cut -f1 <<< "$files"; printf 'INDEX.tsv\nSOURCE-OFFER.md\n'; } | LC_ALL=C sort)
+  present=$(cut -f3 <<< "$assets" | LC_ALL=C sort)
+  [ "$expected" = "$present" ] || stop_publishing "the draft does not hold exactly the files of the lock and the two named files"
+  while IFS=$'\t' read -r asset state name; do
+    case "$name" in
+      INDEX.tsv | SOURCE-OFFER.md) sha=$(sha256sum < "$WORK/$name"); sha=${sha%% *} ;;
+      *) sha=$name ;;
+    esac
+    [ "$state" = uploaded ] || stop_publishing "$name is not complete ($state)"
+    got=$(asset_sha "$asset" < /dev/null) || stop_publishing "cannot download $name from the draft"
+    [ "$got" = "$sha" ] || stop_publishing "wrong bytes in the draft: $name"
+  done <<< "$assets"
+
+  gh api --method PATCH "repos/$REPOSITORY/releases/$id" -F draft=false -f make_latest=false > /dev/null \
+    || stop_publishing "the release could not be published"
+  echo "published: $(grep -c . <<< "$files") files of the lock, INDEX.tsv and SOURCE-OFFER.md"
+  echo "address for the lock: $address"
+}
+
 case "${1:-}" in
   add) [ $# -ge 3 ] || usage; shift; cmd_add "$@" ;;
   check) [ $# -eq 2 ] || usage; cmd_check "$2" ;;
   index) [ $# -eq 2 ] || usage; cmd_index "$2" ;;
+  publish)
+    { [ $# -eq 4 ] || { [ $# -eq 5 ] && [ "$5" = --resume ]; }; } || usage
+    cmd_publish "$2" "$3" "$4" "${5:-}" ;;
   *) usage ;;
 esac
