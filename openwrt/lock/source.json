@@ -1,0 +1,1130 @@
+{
+ "format": 1,
+ "comment": "The source of what the input store holds (ENK-BUILD-016; RFC 018 \u00a71.9): OpenWrt's source tree at each revision the package locks name, OpenWrt's record of each target's build, and every source archive OpenWrt's recipes name for the locked files. Written by openwrt/lock-source.sh and never by hand. No build reads these files.",
+ "repository": "https://git.openwrt.org/openwrt/openwrt.git",
+ "trees": [
+  {
+   "commit": "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+   "file": "openwrt-f5dae5ece4805730c5e2850f8aa84765af2f6b32.tar",
+   "sha256": "0a63192fafae4c9c1947e70a475c573633ffc2682afe66a98028eea9ced63bc8"
+  },
+  {
+   "commit": "b96479146011e778e634a4fb6dd27d1573aead4a",
+   "file": "openwrt-b96479146011e778e634a4fb6dd27d1573aead4a.tar",
+   "sha256": "70b7bce2c032470551cba0e0dcc7f70da421c96347a32b89d04607711ce6a53f"
+  }
+ ],
+ "targets": {
+  "ramips/mt7621": [
+   {
+    "file": "config.buildinfo",
+    "sha256": "8fe0607632ea3c2a5b50f33a0fb7355623c2c4cb7005f578e6d2013959242003",
+    "read_from": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt7621/config.buildinfo"
+   },
+   {
+    "file": "feeds.buildinfo",
+    "sha256": "e11279b01e7fea7f7d399e25e969d9382be6891071cbc1225804195224b27b52",
+    "read_from": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt7621/feeds.buildinfo"
+   },
+   {
+    "file": "version.buildinfo",
+    "sha256": "80987aafdf5a7f03f7c534a27c78b5cc2a190af05e46e8bcd8a854c2a93c4001",
+    "read_from": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt7621/version.buildinfo"
+   }
+  ],
+  "ramips/mt76x8": [
+   {
+    "file": "config.buildinfo",
+    "sha256": "b8f4ea52c4587ef9e98c81f1f04b7503abe9c0aaa45ea000b8b684ee66ddd0d9",
+    "read_from": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/config.buildinfo"
+   },
+   {
+    "file": "feeds.buildinfo",
+    "sha256": "e11279b01e7fea7f7d399e25e969d9382be6891071cbc1225804195224b27b52",
+    "read_from": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/feeds.buildinfo"
+   },
+   {
+    "file": "version.buildinfo",
+    "sha256": "80987aafdf5a7f03f7c534a27c78b5cc2a190af05e46e8bcd8a854c2a93c4001",
+    "read_from": "https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt76x8/version.buildinfo"
+   }
+  ],
+  "x86/64": [
+   {
+    "file": "config.buildinfo",
+    "sha256": "9092f5ba1fe29a6710df60ffff57893d994581d83aa8be530176b59127ce0685",
+    "read_from": "https://downloads.openwrt.org/releases/25.12.5/targets/x86/64/config.buildinfo"
+   },
+   {
+    "file": "feeds.buildinfo",
+    "sha256": "e11279b01e7fea7f7d399e25e969d9382be6891071cbc1225804195224b27b52",
+    "read_from": "https://downloads.openwrt.org/releases/25.12.5/targets/x86/64/feeds.buildinfo"
+   },
+   {
+    "file": "version.buildinfo",
+    "sha256": "80987aafdf5a7f03f7c534a27c78b5cc2a190af05e46e8bcd8a854c2a93c4001",
+    "read_from": "https://downloads.openwrt.org/releases/25.12.5/targets/x86/64/version.buildinfo"
+   }
+  ]
+ },
+ "archives": [
+  {
+   "file": "ELFkickers-3.2.tar.gz",
+   "sha256": "9b81e6c53e0c94fc198d9882eb737156f36d565152dc32118897c77b06a2687c",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "apk-3.0.5.tar.zst",
+   "sha256": "bdb70571302d4baeafd4558522a49ce4c834c2acb51b954a19a3eea7f20b01b7",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ath10k-ct-2025.12.01~bb84e159.tar.zst",
+   "sha256": "76a950c4c5f02128f4225955b1ca0d1d8f6c68c3b0918c4bc2d1265698e939a6",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "autoconf-2.72.tar.xz",
+   "sha256": "ba885c1319578d6c94d46e9b0dceb4014caafe2490e437a0dbca3f270a223f5a",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "autoconf-archive-2023.02.20.tar.xz",
+   "sha256": "71d4048479ae28f1f5794619c3d72df9c01df49b1c628ef85fde37596dc31a33",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "automake-1.18.1.tar.gz",
+   "sha256": "63e585246d0fc8772dffdee0724f2f988146d1a3f1c756a3dc5cfbefa3c01915",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "b43-tools-0~35fe4385.tar.zst",
+   "sha256": "421520ea1983c4774864ec47f9333e5dfa947ef759ce543830b958c63a9c5974",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "backports-6.18.26.tar.zst",
+   "sha256": "2ad578c6cae22f192fefd44e1449725228d4109ee781998b41dcbae872554968",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "bc-1.08.1.tar.xz",
+   "sha256": "515430115b3334c636317503460a0950dff79940aa3259ce2c1aa67c2881d023",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "binutils-2.44.tar.xz",
+   "sha256": "ce2017e059d63e67ddb9240e9d4ec49c2893605035cd60e92ad53177f4377237",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "bison-3.8.2.tar.gz",
+   "sha256": "06c9e13bdf7eb24d4ceb6b59205a4f67c2c7e7213119644430fe82fbd14a0abb",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "broadcom-wl-5.100.138.tar.bz2",
+   "sha256": "f1e7067aac5b62b67b8b6e4c517990277804339ac16065eb13c731ff909ae46f",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "busybox-1.37.0.tar.bz2",
+   "sha256": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "bzip2-1.0.8.tar.gz",
+   "sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ca-certificates_20260601.tar.xz",
+   "sha256": "7ab6301f7f34eef90a4d278647c260bc0762e0e14561f4649854cf4b0d4bea21",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "ca-certificates_20260816.tar.xz",
+   "sha256": "d939bcdd0cb058712cf4175bac76997676eb8b68fe9473765e1b40fb3d5b186a",
+   "trees": [
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ccache-4.12.1.tar.gz",
+   "sha256": "a3da50ab0fb0d42f60c17d1450312e6ace9b681f6221cb77c8a09a845f9d760c",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "cmake-4.2.0.tar.gz",
+   "sha256": "4104e94657d247c811cb29985405a360b78130b5d51e7f6daceb2447830bd579",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "comgt.0.32.tgz",
+   "sha256": "0cedb2a5aa608510da66a99aab74df3db363df495032e57e791a2ff55f1d7913",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "coreutils-9.6.tar.gz",
+   "sha256": "2bec616375002c92c1ed5ead32a092b174fe44c14bc736d32e5961053b821d84",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "cpio-2.15.tar.bz2",
+   "sha256": "937610b97c329a1ec9268553fb780037bcfff0dcffe9725ebc4fd9c1aa9075db",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "cryptodev-linux-1.14.tar.gz",
+   "sha256": "67223d5bee4749028e78e87372cee3bca79d9a20f7b6cb915aa080c59d2a2d98",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "dnsmasq-2.93.tar.xz",
+   "sha256": "0c00d4e5c97c8306e5fb932b348b34269c9c29a0e7df0e8e82958b407092bc19",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "dosfstools-4.2.tar.gz",
+   "sha256": "64926eebf90092dca21b14259a5301b7b98e7b1943e8a201c7d726084809b527",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "dropbear-2025.89.tar.bz2",
+   "sha256": "0d1f7ca711cfc336dc8a85e672cab9cfd8223a02fe2da0a4a7aeb58c9e113634",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "e2fsprogs-1.47.3.tar.xz",
+   "sha256": "857e6ef800feaa2bb4578fbc810214be5d3c88b072ea53c5384733a965737329",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "elfutils-0.192.tar.bz2",
+   "sha256": "616099beae24aba11f9b63d86ca6cc8d566d968b802391334c91df54eab416b4",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "erofs-utils-1.8.10.tar.zst",
+   "sha256": "a21d244aee8cb216ac4436bf7f790e75fca113ea9a5512c8e4ac530c4983ef32",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "expat-2.7.3.tar.gz",
+   "sha256": "821ac9710d2c073eaf13e1b1895a9c9aa66c1157a99635c639fbff65cdbdd732",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "f2fs-tools-1.16.0.tar.gz",
+   "sha256": "208c7a07e95383fbd7b466b5681590789dcb41f41bf197369c41a95383b57c5e",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "fakeroot_1.37.1.2.orig.tar.gz",
+   "sha256": "959496928c8a676ec8377f665ff6a19a707bfad693325f9cc4a4126642f53224",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "findutils-4.10.0.tar.xz",
+   "sha256": "1387e0b67ff247d2abde998f90dfbf70c1491391a59ddfecb8ae698789f0a4f5",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "firewall4-2025.03.17~b6e51575.tar.zst",
+   "sha256": "fb563b493411922a8fbddf6a5a6766cffa47f87621e056b8dcf38309091835eb",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "firmware-utils-2026.03.05~6a87eaf4.tar.zst",
+   "sha256": "b40d6b02dc896359e413dd2ae9d0d616b5c1270dd1eb825b317d27fa531582e2",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "flex-2.6.4.tar.gz",
+   "sha256": "e87aae032bf07c26f85ac0ed3250998c37621d95f8bd748b31f15b33c45ee995",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "fortify-headers-1.1.tar.zst",
+   "sha256": "f2ce18b031aecbf43d18142941ece7c90691a8b4e96fbb1d5af94f24e5572dad",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "fstools-2026.05.23~16718b6e.tar.zst",
+   "sha256": "c266c906cc40b0422f1e74e0118f68bb123c04233dfbf4689847eba74abec4eb",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "fwtool-2025.10.03~04cd252e.tar.zst",
+   "sha256": "d0c72a6326aa5a5ee8360b0727075643aec63febc4849ab8f13aed315115d7ab",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "gcc-14.3.0.tar.xz",
+   "sha256": "e0dc77297625631ac8e50fa92fffefe899a4eb702592da5c32ef04e2293aca3a",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "gdb-16.3.tar.xz",
+   "sha256": "bcfcd095528a987917acf9fff3f1672181694926cc18d609c99d0042c00224c5",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "gengetopt-2.23.tar.xz",
+   "sha256": "b941aec9011864978dd7fdeb052b1943535824169d2aa2b0e7eae9ab807584ac",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "gmp-6.3.0.tar.gz",
+   "sha256": "e56fd59d76810932a0555aa15a14b61c16bed66110d3c75cc2ac49ddaa9ab24c",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "gnulib-2025.07.01~a3151d45.tar.zst",
+   "sha256": "b695d96e915ecd6c4551436f417cb2c0879aef4ef6318721c8d5cc86cb44ba9d",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "grub-2.12.tar.xz",
+   "sha256": "f3c97391f7c4eaa677a78e090c7e97e6dc47b16f655f04683ebd37bef7fe0faa",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "hostapd-2025.08.26~ca266cc2.tar.zst",
+   "sha256": "59ac677093f524ff98588abd9f33805a336a6e929d6814222f0d784c854f2343",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "intel-microcode_3.20251111.1.tar.xz",
+   "sha256": "9b6d11cf851dbe483d3afe73e93049263f06b2f93c78a5f7b0068fb2f7ea3411",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "iproute2-6.18.0.tar.xz",
+   "sha256": "6ba520e1975e4c50dc931eeae91ea37c198b8a173744885f8895b84325f9d456",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "iptables-1.8.10.tar.xz",
+   "sha256": "5cc255c189356e317d070755ce9371eb63a1b783c34498fb8c30264f3cc59c9c",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "iucode-tool_2.3.1.tar.xz",
+   "sha256": "12b88efa4d0d95af08db05a50b3dcb217c0eb2bfc67b483779e33d498ddb2f95",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "iw-6.17.tar.xz",
+   "sha256": "7d182e498289ab39b257da6780d562e415377107f50358ee5b55b8cfe40b1e33",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "jansson-2.14.1.tar.gz",
+   "sha256": "979210eaffdffbcf54cfc34d047fccde13f21b529a381df26db871d886f729a4",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "json-c-0.18-nodoc.tar.gz",
+   "sha256": "602cdefc1d2aab8318fc0814b7ce7d59e72514d4276ca3eff92f35f86cf1c160",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "jsonfilter-2026.03.16~b9034210.tar.zst",
+   "sha256": "e8616b3eee53c6dd3420a7d800337e13a61e1333dfbd8551b50ab15bafd94a0e",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "libbpf-1.6.2.tar.zst",
+   "sha256": "9620f45b4fc0ee5e0f43502634fe48fbcb34ab49d2553b7275fa92f7e02d3dc7",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "libdeflate-1.25.tar.gz",
+   "sha256": "fed5cd22f00f30cc4c2e5329f94e2b8a901df9fa45ee255cb70e2b0b42344477",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "libiwinfo-2026.01.14~f5dd57a8.tar.zst",
+   "sha256": "a9ed29ea9f222d222fc554238e9c79675e1784293685198f759785da9940571f",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "libmnl-1.0.5.tar.bz2",
+   "sha256": "274b9b919ef3152bfb3da3a13c950dd60d6e2bcd54230ffeca298d03b40d0525",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "libnftnl-1.3.1.tar.xz",
+   "sha256": "607da28dba66fbdeccf8ef1395dded9077e8d19f2995f9a4d45a9c2f0bcffba8",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "libnl-tiny-2025.12.02~40493a65.tar.zst",
+   "sha256": "b45c72c26961fa6eafc14f73693c2fe463912c4cb0488ccea232d61b425c60d5",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "libressl-4.2.1.tar.gz",
+   "sha256": "6d5c2f58583588ea791f4c8645004071d00dfa554a5bf788a006ca1eb5abd70b",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "libtool-2.5.4.tar.gz",
+   "sha256": "da8ebb2ce4dcf46b90098daf962cffa68f4b4f62ea60f798d0ef12929ede6adf",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "libubox-2026.06.19~7dd12784.tar.zst",
+   "sha256": "82f1a83069c0636722fc1c57d567a21f8b14d14904c8bf10059d2a467edd2a10",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "libubox-2026.11.02~ff13b89e.tar.zst",
+   "sha256": "85cd7eb507b6f48922aab16c1dd6b5ce62493dbb1c7369536b73a350c94e1a15",
+   "trees": [
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "linux-6.12.94.tar.xz",
+   "sha256": "e998a232b9418db3301cb58468e291a4f41d6ab8306029b30d991f56251dc8d2",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "linux-atm-2.5.2.tar.gz",
+   "sha256": "9645481a2b16476b59220aa2d6bc5bc41043f291326c9b37581018fbd16dd53a",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "linux-firmware-20260221.tar.xz",
+   "sha256": "bd19acc4c1a02548e09d3df67f987fe6e378df735bab138c1d9e917962056d94",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "linux-firmware-20261019.tar.xz",
+   "sha256": "a10d1ab5baf2c74ba92e8c7cf313e691696c26bddfa6df00db795e48d70cd4ca",
+   "trees": [
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "llvm-project-21.1.6.src.tar.xz",
+   "sha256": "ae67086eb04bed7ca11ab880349b5f1ab6f50e1b88cda376eaf8a845b935762b",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "lz4-1.10.0.tar.zst",
+   "sha256": "b168683fbeee4182f6f64bc216ad23f3b94edefbca9b8792dcd99ecd0a49f20f",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "lzma-4.65.tar.bz2",
+   "sha256": "dcbdb5f4843eff638e4a5e8be0e2486a3c5483df73c70823618db8e66f609ec2",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "lzop-1.04.tar.gz",
+   "sha256": "7e72b62a8a60aff5200a047eea0773a8fb205caf7acbe1774d95147f305a2f41",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "m4-1.4.21.tar.gz",
+   "sha256": "38ae59f7a30bf9c108193cc5c25fbb06014f21e230c7ede2eff614f7b7c37ed8",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "make-ext4fs-2025.05.02~13767a96.tar.zst",
+   "sha256": "4fc8c5c2a550a3978648411d4bff83730c580b6e54194826461830299b21b680",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "mbedtls-3.6.6.tar.bz2",
+   "sha256": "8fb65fae8dcae5840f793c0a334860a411f884cc537ea290ce1c52bb64ca007a",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "mbedtls-3.6.7.tar.bz2",
+   "sha256": "a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6",
+   "trees": [
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "meson-1.6.1.tar.gz",
+   "sha256": "1eca49eb6c26d58bbee67fd3337d8ef557c0804e30a6d16bfdf269db997464de",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "mklibs_0.1.45.tar.xz",
+   "sha256": "dd92a904b3942566f713fe536cd77dd1a5cfc62243c0e0bc6bb5d866e37422f3",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "mpc-1.3.1.tar.gz",
+   "sha256": "ab642492f5cf882b74aa0cb730cd410a81edcdbec895183ce930e706c1c759b8",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "mpfr-4.2.2.tar.gz",
+   "sha256": "826cbb24610bd193f36fde172233fb8c009f3f5c2ad99f644d0dea2e16a20e42",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "mt76-2026.03.19~39c960c3.tar.zst",
+   "sha256": "7a9f8ea21eee5324e6638ace627dd305b3650ae6ca86109317d9ee83702140eb",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "mt7621_stage_sram_noprint.bin",
+   "sha256": "8ee419275144fc298e9444d413d98e965a55d283152a74ea6a1f8de79eb516b6",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "mtd-utils-2.3.0.tar.bz2",
+   "sha256": "2db102908b232406ccb20719c0f43b61196aef4534493419fbf98a273c598c10",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "mtools-4.0.49.tar.bz2",
+   "sha256": "6fe5193583d6e7c59da75e63d7234f76c0b07caf33b103894f46f66a871ffc9f",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "musl-1.2.5.tar.gz",
+   "sha256": "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "nasm-3.01.tar.xz",
+   "sha256": "b7324cbe86e767b65f26f467ed8b12ad80e124e3ccb89076855c98e43a9eddd4",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "nat46-2025.04.23~04923c51.tar.zst",
+   "sha256": "35d7987eed7f05e5f7d1d2e111a8c9f5d019ccf11eb839dfe0bd2e2c46b6199a",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "netifd-2026.02.26~cbb83a18.tar.zst",
+   "sha256": "3fdfcd46ed319b38b79af708bd0d14c11471b8ed9e0bcfa120858a9db07423f8",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "nftables-1.1.6.tar.xz",
+   "sha256": "372931bda8556b310636a2f9020adc710f9bab66f47efe0ce90bff800ac2530c",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ninja-1.13.2.tar.zst",
+   "sha256": "592d95e3529d65bddd65a6f6ee831a762e3d7959d4ef64cd5f7e97c1becd2020",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "nu801-0~f623879a.tar.zst",
+   "sha256": "8bf2de78e078b7305178577530ff51e7373f94d39629653ea7efc8e485d0fdbd",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "odhcp6c-2026.06.20~07d324ee.tar.zst",
+   "sha256": "f26733017c82f5397bae026c56df8e1225dfaa8cdbea3cf7b3f9192cfa9ba719",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "odhcp6c-2026.06.27~10a52220.tar.zst",
+   "sha256": "2194569b6899febaa70070e19b9849737952e2f96edf02d3bd504c6e76160ce4",
+   "trees": [
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "odhcpd-2026.06.29~5d7be43f.tar.zst",
+   "sha256": "b9bd30d14f79e34b9f3511a511ef1cd1c4541568448e91fd02ae9173f12a0b64",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "openwrt-keyring-2025.12.10~f0670054.tar.zst",
+   "sha256": "a8e0c09678109c576a54ed5101ac83131015533da899c10d9e276c200cf97b1b",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "patch-2.8.tar.gz",
+   "sha256": "308a4983ff324521b9b21310bfc2398ca861798f02307c79eb99bb0e0d2bf980",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "patchelf-0.18.0.tar.bz2",
+   "sha256": "1952b2a782ba576279c211ee942e341748fdb44997f704dd53def46cd055470b",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "pkgconf-2.5.1.tar.gz",
+   "sha256": "ab89d59810d9cad5dfcd508f25efab8ea0b1c8e7bad91c2b6351f13e6a5940d8",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ppp-2.5.2.tar.zst",
+   "sha256": "381668ce1547afeaf599f08ae37935bfd3d5841747c62bca5a870c11e3e9bedb",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "procd-2026.03.13~58eb263d.tar.zst",
+   "sha256": "8bd86938479609045e1ceebed904e4f5cb96fdb38220d41c3579b7e764fbb05b",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "qosify-2024.09.20~1501e093.tar.zst",
+   "sha256": "6d6e07285a6c46f040ba88555accc64c291837f9726944b9e41ec4efbaaf6c20",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "quilt-0.69.tar.gz",
+   "sha256": "555ddffde22da3c86d1caf5a9c1fb8a152ac2b84730437bd39cc08849c9f4852",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "r8101-1.039.00.tar.bz2",
+   "sha256": "e64e1738e71d6717dd844bf771fea4691edae63e92d7d03bb5ad2ef08e56e72b",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "r8125-9.016.01.tar.bz2",
+   "sha256": "5434b26500538a62541c55cd09eea099177f59bd9cc48d16969089a9bcdbbd41",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "r8126-10.016.00.tar.bz2",
+   "sha256": "50c8d3d49592d2e8f372bd7ece8e7df9b50a71b055c077d42eacc42302914440",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "r8127-11.015.00.tar.bz2",
+   "sha256": "ab21bf69368fb9de7f591b2e81cf1a815988bbf086ecbf41af7de9787b10594b",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "r8168-8.055.00.tar.bz2",
+   "sha256": "61deb2a9cb7d6b08748ad51734b108da95d629712b64b204e2e6bd3f16d0a48f",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ravpower-mcu-2020.06.19~1665d9e9.tar.zst",
+   "sha256": "683c04c85c6f973d3e9a0c9d0f77e2dde4e89ff0d40a28ad6682bc2550022b3c",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "rpcd-2026.06.04~28faf640.tar.zst",
+   "sha256": "b15b42e9f27a35030f488d7a61a3b2f505f79b5675455b20f1336acb1d99686a",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "rtl8812au-ct-2022.10.26~9b2b203a.tar.zst",
+   "sha256": "880c0ddd968a8f4bfdf4263318e925635c9abe4cc20a79bbdc905d46e00018d0",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "sed-4.9.tar.gz",
+   "sha256": "d1478a18f033a73ac16822901f6533d30b6be561bcbce46ffd7abce93602282e",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "squashfs4-4.7.4.tar.zst",
+   "sha256": "7ce390d95af4b7b4ce768cec18aeb9ac61b8ca413d0ced2c42a81446d9dd8690",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "tar-1.35.tar.gz",
+   "sha256": "14d55e32063ea9526e057fbf35fcabd53378e769787eff7919c3755b02d2b57e",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "u-boot-2025.10.tar.bz2",
+   "sha256": "b4f032848e56cc8f213ad59f9132c084dbbb632bc29176d024e58220e0efdf4a",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ubox-2025.10.30~6f78fa49.tar.zst",
+   "sha256": "41c28d9152cdf2998a4d867827655548f823de9de522a113a45ed1efef97d3ae",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ubus-2026.06.28~24864e78.tar.zst",
+   "sha256": "33072c12e6d9a1fd59e3774f029575df61393b5a465486726609ff59314b8a84",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "uci-2025.12.02~66127cd7.tar.zst",
+   "sha256": "ff23a9825aeac8da14a7142e985d598043c0287a463279f24863c580622bf18d",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "uclient-2026.06.07~daad21fa.tar.zst",
+   "sha256": "35c51545ee092b816249799d283838ffba904292636c495818d864c56b554fe0",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ucode-2026.01.16~85922056.tar.zst",
+   "sha256": "8c6f586f90e704827dc8736bf3726d15989a978c6a726a52d51e33f8019403b6",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "ucode-2026.07.09~b885dd0f.tar.zst",
+   "sha256": "654ba9dc8714aa8caf75ef422962fb465c2b21c8fbe4518a47f9de391cce6e71",
+   "trees": [
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "udebug-2026.01.16~875e1a7a.tar.zst",
+   "sha256": "3e311a05ddc9f2641d3bda4b83a3c70a80a03b4de5cae663d1b8be336fe8c878",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "uhttpd-2026.06.16~7b1bec45.tar.zst",
+   "sha256": "ee52821b04cc78f46875e9870b6ed41670606d6b90fb31b31312666c4ed809dd",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "umbim-2025.10.04~2939b7d0.tar.zst",
+   "sha256": "6ffee42dbde6d73fde1aef80b6ef14074fbf1a2e8d86a1cce487db09b4ba3cab",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "uqmi-2025.07.30~7914da43.tar.zst",
+   "sha256": "5972a5f90bd60d34b5c7a8cec14ae98f13dbb6ea5b35d845ce5da7a8a3b0e59c",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "urngd-2025.10.03~f17e33d9.tar.zst",
+   "sha256": "7ca9e2e796b28df27b9b1ecd35987fe6e0ae2425e4ec92dff420386572dbbdc9",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "usign-2025.10.03~c4c72b1b.tar.zst",
+   "sha256": "889e58b295505bdde749ec260414fd24411ce2437e5049a7d5cf4e410e8cbe9d",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "ustream-ssl-2026.03.01~99f1c0db.tar.zst",
+   "sha256": "631ce829a510895cdf0bcfa48970e963e6c910ccd09718b90d85e455ec35f290",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "util-linux-2.41.5.tar.xz",
+   "sha256": "f586e35d320ff537aab3ffeca37e9ecd482ccbe013590db4429a414d8aa6a728",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "wireless-regdb-2026.05.30.tar.xz",
+   "sha256": "8a27bfc081bafed8c24dd70fab0d96f098e5a0bfcd08d3da672595f225ab8993",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32"
+   ]
+  },
+  {
+   "file": "wireless-regdb-2026.09.03.tar.xz",
+   "sha256": "b22e0901227b820cd1c280abe681a15b773a5103a5e10dc442e94ebb34cbf58d",
+   "trees": [
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "xxHash-0.8.3.tar.zst",
+   "sha256": "69f3e49799db17894a5e4c5e10d3de59f12a8c454e7b6a1ba9d0cf16d9a34515",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "xz-5.8.1.tar.bz2",
+   "sha256": "5965c692c4c8800cd4b33ce6d0f6ac9ac9d6ab227b17c512b6561bce4f08d47e",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "yafut-2025.02.18~e342c939.tar.zst",
+   "sha256": "f5c76edc81477d2b68a7b032487d10fa361c8eaeecfc36908fde2ae828b7e822",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "zip30.tar.gz",
+   "sha256": "f0e8bb1f9b7eb0b01285495a2699df3a4b766784c1765a8f1aeedf63c0806369",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "zlib-1.3.1.tar.zst",
+   "sha256": "6558577038f4839057fad93afb295bf32e84dc9bd2c33512d40a5eab6d4889ef",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  },
+  {
+   "file": "zstd-1.5.7.tar.gz",
+   "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+   "trees": [
+    "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+    "b96479146011e778e634a4fb6dd27d1573aead4a"
+   ]
+  }
+ ]
+}
