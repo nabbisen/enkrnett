@@ -1,0 +1,223 @@
+#!/bin/bash
+# openwrt/lock-source.sh and the document openwrt/source_document.py makes from its record
+# (RFC 018 §1.9, The source; ENK-BUILD-012, 016). No network and no OpenWrt: a repository of two
+# commits whose Makefile answers the few targets the tool asks for, a stand-in for curl that serves
+# the records of a target from a folder, and a lock of small files.
+#
+#   tests/build/source.sh
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+export ROOT="$T/repo"
+unset ENKRNETT_CACHE_DIR
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@upstream.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@upstream.invalid
+failures=0
+
+run() { rc=0; out=$("$@" 2>&1) || rc=$?; }
+expect() {
+  local what=$1; shift
+  if "$@"; then echo "ok    $what"; else echo "FAIL  $what (exit $rc)"; printf '%s\n' "$out" | sed 's/^/      /'; failures=$((failures + 1)); fi
+}
+says() { grep -qF -- "$1" <<< "$out"; }
+silent_on() { ! says "$1"; }
+sha_of() { local s; s=$(sha256sum < "$1"); echo "${s%% *}"; }
+
+# ----- the stand-in for OpenWrt's repository ---------------------------------------------------
+mkdir -p "$T/upstream/src" "$T/files" "$T/bin" "$T/web/targets/t/a" "$T/make/kernel-1.0" "$T/make/one-1.0"
+printf 'a kernel\n' > "$T/make/kernel-1.0/README"
+printf 'You may pass this on,\n' > "$T/make/one-1.0/LICENCE"
+printf 'with this notice.\n' > "$T/make/one-1.0/NOTICE"
+tar -C "$T/make" -cJf "$T/upstream/src/kernel.tar.xz" kernel-1.0
+tar -C "$T/make" -cJf "$T/upstream/src/one.tar.xz" one-1.0
+KERNEL=$(sha_of "$T/upstream/src/kernel.tar.xz"); ONE_SRC=$(sha_of "$T/upstream/src/one.tar.xz")
+# The targets of OpenWrt's build system that the tool calls.
+printf '%s\n' 'defconfig: ;' \
+  'prepare-tmpinfo: ; mkdir -p tmp && cp meta tmp/.packageinfo' \
+  'download: ; mkdir -p dl && cp src/kernel.tar.xz dl/' \
+  'tools/flock/compile tools/zstd/compile: ;' \
+  'package/%/download: ; mkdir -p dl && cp src/$(notdir $*).tar.xz dl/' \
+  '.PHONY: defconfig prepare-tmpinfo download' > "$T/upstream/Makefile"
+u() { git -C "$T/upstream" "$@"; }
+u init -q -b openwrt-9.9
+printf 'LINUX_KERNEL_HASH := %s\n' "$KERNEL" > "$T/upstream/hashes.mk"
+u add -A; u commit -qm release
+RELEASE=$(u rev-parse HEAD)
+long=abcdef0123456789abcdef0123456789abcdef01
+printf '%s\n' 'Source-Makefile: package/libs/one/Makefile' '' \
+  'Package: libone' "Version: 1.0~$long-r1" 'ABI-Version: 2' '' \
+  'Package: onetool' "Version: 1.0~$long-r1" '' \
+  'Package: onemore' "Version: 1.0~$long-r1" > "$T/upstream/meta"
+printf 'PKG_HASH:=%s\n' "$ONE_SRC" > "$T/upstream/hashes.mk"
+u add -A; u commit -qm bound
+BOUND=$(u rev-parse HEAD)
+# A commit whose recipes name no archive.
+printf 'nothing\n' > "$T/upstream/hashes.mk"
+u add -A; u commit -qm unnamed
+UNNAMED=$(u rev-parse HEAD)
+
+UP=https://upstream.invalid/releases/9.9.9
+printf 'r1-%s\n' "${RELEASE:0:10}" > "$T/web/targets/t/a/version.buildinfo"
+printf 'CONFIG_TARGET_t=y\n' > "$T/web/targets/t/a/config.buildinfo"
+printf 'src-git other\n' > "$T/web/targets/t/a/feeds.buildinfo"
+cat > "$T/bin/curl" <<EOF
+#!/bin/bash
+# The records of a target, from a folder: curl ... -o FILE URL
+while [ \$# -gt 1 ]; do [ "\$1" != -o ] || out=\$2; shift; done
+cp "$T/web/\${1#$UP/}" "\$out"
+EOF
+chmod +x "$T/bin/curl"
+
+# ----- the lock --------------------------------------------------------------------------------
+mkdir -p "$ROOT/openwrt/lock/packages" "$ROOT/openwrt/lock/notices"
+cp "$REPO"/openwrt/{lib.sh,store.sh,lock-source.sh,source_record.py,source_document.py} "$ROOT/openwrt/"
+for name in sdk.tar.zst ib.tar.zst libone2.apk onetool.apk onemore.apk kmod-x.apk; do echo "$name" > "$T/files/$name"; done
+h() { sha_of "$T/files/$1"; }
+STORE_ADDRESS=https://store.invalid/releases/download/9.9.9-1
+lock() {
+  cat > "$ROOT/openwrt/lock/inputs.json" <<EOF
+{"format": 1, "openwrt": {"baseline": "9.9", "release": "9.9.9", "downloads": "$UP", "store": "$STORE_ADDRESS", "targets": {"t/a": {
+  "sdk": {"url": "$UP/targets/t/a/sdk.tar.zst", "sha256": "$(h sdk.tar.zst)"},
+  "image_builder": {"url": "$UP/targets/t/a/ib.tar.zst", "sha256": "$(h ib.tar.zst)"}}}}}
+EOF
+  local head='"format": 1, "target": "t/a", "read_on": "2000-01-02", "source": {"branch": "openwrt-9.9",
+    "target_revision": "r1-'${RELEASE:0:10}'", "feed_revision_not_later_than": "'$BOUND'", "feeds": []}'
+  cat > "$ROOT/openwrt/lock/packages/dev.json" <<EOF
+{$head, "from_image_builder": [{"name": "kernel", "version": "6.0-r1", "file": "kernel.apk", "origin": "feeds/base/kernel/linux", "license": "GPL-2.0-only"}],
+ "packages": [
+  {"name": "libone2", "version": "1.0~abcdef01-r1", "path": "packages/x/base/libone2.apk", "sha256": "$(h libone2.apk)", "origin": "feeds/base/libs/one", "license": null},
+  {"name": "onetool", "version": "1.0~abcdef01-r1", "path": "packages/x/base/onetool.apk", "sha256": "$(h onetool.apk)", "origin": "feeds/base/libs/one", "license": "MIT"},
+  {"name": "kmod-x", "version": "1", "path": "targets/t/a/packages/kmod-x.apk", "sha256": "$(h kmod-x.apk)", "origin": "feeds/base/kernel/linux", "license": "GPL-2.0-only"}]}
+EOF
+  cat > "$ROOT/openwrt/lock/packages/other.json" <<EOF
+{$head, "from_image_builder": [], "packages": [
+  {"name": "onemore", "version": "1.0~abcdef01-r1", "path": "packages/x/base/onemore.apk", "sha256": "$(h onemore.apk)", "origin": "feeds/base/libs/one", "license": "MIT"}]}
+EOF
+  cat "$T/make/one-1.0/LICENCE" "$T/make/one-1.0/NOTICE" > "$ROOT/openwrt/lock/notices/libone2.txt"
+  printf '{"packages": {"libone2": {"archive": "%s", "members": ["one-1.0/LICENCE", "one-1.0/NOTICE"], "read_on": "2000-01-03"}}}' \
+    "$ONE_SRC" > "$ROOT/openwrt/lock/notices.json"
+}
+lock
+"$REPO/openwrt/store.sh" add "$T/inputs-only" "$T"/files/* > /dev/null
+
+# ----- the tool --------------------------------------------------------------------------------
+RECORD="$ROOT/openwrt/lock/source.json"
+tool() {
+  rm -rf "$T/store"; cp -r "$T/inputs-only" "$T/store"
+  run env PATH="$T/bin:$PATH" ENKRNETT_OPENWRT_REPOSITORY="$T/upstream" ENKRNETT_CACHE_DIR="$T/cache" \
+    "$ROOT/openwrt/lock-source.sh" "$T/store"
+}
+record() { python3 -c "import json,sys; r=json.load(open('$RECORD')); print($1)"; }
+
+tool
+expect "the tool writes the record" test "$rc" -eq 0 -a -s "$RECORD"
+expect "it says what the lock names now" says "the lock names 13 files"
+expect "two trees, the point release's first" test "$(record "' '.join(t['commit'] for t in r['trees'])")" = "$RELEASE $BOUND"
+expect "three records of the target" test "$(record "len(r['targets']['t/a'])")" -eq 3
+expect "each with where it was read from" test "$(record "r['targets']['t/a'][0]['read_from']")" = "$UP/targets/t/a/config.buildinfo"
+expect "every source archive, with the tree that names it" \
+  test "$(record "' '.join(a['file'] + ':' + ','.join(a['trees']) for a in r['archives'])")" = "kernel.tar.xz:$RELEASE one.tar.xz:$BOUND"
+expect "every file it names is in the store" test -f "$T/store/$KERNEL" -a -f "$T/store/$ONE_SRC"
+again=$(git -C "$T/upstream" -c tar.umask=0022 archive --format=tar --prefix="openwrt-$RELEASE/" "$RELEASE" | sha256sum)
+expect "a tree made again has the same hash" test "${again%% *}" = "$(record "r['trees'][0]['sha256']")"
+cp "$RECORD" "$T/first.json"
+tool
+expect "a second run writes the same file" cmp -s "$RECORD" "$T/first.json"
+
+# stops WHAT MESSAGE: the tool stops with the message and writes no record.
+stops() {
+  rm -f "$RECORD"
+  tool
+  expect "$1" test "$rc" -ne 0 -a ! -e "$RECORD"
+  expect "  and says why" says "$2"
+  lock
+}
+sed -i '/"onetool"/s/1.0~abcdef01-r1/2.0-r1/' "$ROOT/openwrt/lock/packages/dev.json"
+stops "another version in the bound's tree stops the tool" "onetool"
+sed -i "s/$BOUND/$UNNAMED/" "$ROOT"/openwrt/lock/packages/*.json
+stops "an archive that no recipe names stops the tool" "no recipe of the tree names the SHA-256"
+cp "$T/web/targets/t/a/version.buildinfo" "$T/version.aside"
+echo r1-0123456789 > "$T/web/targets/t/a/version.buildinfo"
+stops "a target's record of another revision stops the tool" "its version.buildinfo states r1-0123456789"
+sed -i "s/r1-${RELEASE:0:10}/r1-0123456789/" "$ROOT"/openwrt/lock/packages/*.json
+stops "a revision that abbreviates no commit stops the tool" "abbreviates 0 commits"
+cp "$T/version.aside" "$T/web/targets/t/a/version.buildinfo"
+sed -i 's/notice\./notice!/' "$ROOT/openwrt/lock/notices/libone2.txt"
+stops "a notice that differs by one byte stops the tool" "its notice is not byte for byte one-1.0/LICENCE, one-1.0/NOTICE"
+rm "$ROOT/openwrt/lock/notices/libone2.txt"
+stops "a package without a licence and without a notice stops the tool" "state no licence and have no notice"
+expect "  before anything is fetched" test ! -e "$T/cache/source/release/openwrt-$RELEASE"
+
+# ----- the document ----------------------------------------------------------------------------
+tool
+cp "$RECORD" "$T/record.json"
+document() { run python3 "$REPO/openwrt/source_document.py" "$@"; }
+# no_promise: nothing of a written offer is in the document.
+no_promise() { ! grep -qiE '\boffer|on request|years?\b|physical|medium|shipping|shipment|LICENSES/' <<< "$out"; }
+
+document store "$ROOT/openwrt/lock" 9.9.9-1
+printf '%s\n' "$out" > "$T/store.md"
+expect "the store's document is made" test "$rc" -eq 0
+expect "it names its release" says 'This is release `9.9.9-1` of the Enkrnett input store.'
+expect "it names both trees with their hashes" says "commit \`$BOUND\` | \`openwrt-$BOUND.tar\` | \`$(record "r['trees'][1]['sha256']")\`"
+expect "it names a target's records" says "OpenWrt's record of its build for t/a: the configuration"
+expect "it says how exact it is" says "A recipe that was changed without a change of its"
+expect "a package of the feed is a row" says '| onetool | `1.0~abcdef01-r1` | `feeds/base/libs/one` | MIT | The feed: the second tree, or earlier |'
+expect "one of a target's directory is of the release's revision" says '| kmod-x | `1` | `feeds/base/kernel/linux` | GPL-2.0-only | The release'"'"'s revision |'
+expect "a package without a licence says so" says '| libone2 | `1.0~abcdef01-r1` | `feeds/base/libs/one` | Not stated: see below |'
+expect "its notice is printed in full" says "$(printf 'You may pass this on,\nwith this notice.\n```')"
+expect "with the archive it was read from" says "From \`one-1.0/LICENCE\` and \`one-1.0/NOTICE\` in \`one.tar.xz\` (SHA-256 \`$ONE_SRC\`):"
+expect "it names every archive of the lock" says "| \`sdk.tar.zst\` | \`$(h sdk.tar.zst)\` | SDK, t/a |"
+expect "it names where to tell of a fault" says "https://github.com/nabbisen/enkrnett/issues"
+expect "it promises nothing" no_promise
+
+document release "$ROOT/openwrt/lock" 1.2.3 dev
+expect "a release's document is made" test "$rc" -eq 0
+expect "it names the store's release and address" says "Release \`9.9.9-1\` of the Enkrnett input store: $STORE_ADDRESS."
+expect "it lists the released images' packages" says '| onetool |'
+expect "and no others" silent_on '| onemore |'
+expect "it says that nothing of OpenWrt's is changed" says "Enkrnett changes none of OpenWrt's files."
+expect "its comparison is the store release's" says 'When release `9.9.9-1` of the store was made'
+expect "it has the parts on patches and on Enkrnett" says "- Source: \`https://github.com/nabbisen/enkrnett\`, tag \`1.2.3\`; licence Apache-2.0"
+expect "it promises nothing either" no_promise
+common() { sed -n '/^## Every package$/,/^## /p' "$1" | grep -v '^| onemore |' | sed '$d'; }
+printf '%s\n' "$out" > "$T/release.md"
+expect "one function makes the table of both" test "$(common "$T/store.md")" = "$(common "$T/release.md")"
+
+mkdir -p "$ROOT/openwrt/lock/patches"; echo x > "$ROOT/openwrt/lock/patches/one.patch"
+document release "$ROOT/openwrt/lock" 1.2.3 dev
+expect "with a patch it says so and lists it" says "only by the patches listed under *Carried patches*."
+expect "the patch by its name" says '- `lock/patches/one.patch`'
+rm -r "$ROOT/openwrt/lock/patches"
+
+sed -i 's/"license": null/"license": "MIT"/' "$ROOT/openwrt/lock/packages/dev.json"
+document store "$ROOT/openwrt/lock" 9.9.9-1
+expect "with every licence stated the part says none" says "$(printf '## Packages that state no licence\n\nNone.')"
+lock
+
+# refused WHAT MESSAGE: neither document is made.
+refused() {
+  document store "$ROOT/openwrt/lock" 9.9.9-1
+  expect "$1" test "$rc" -ne 0
+  expect "  and says why" says "$2"
+  document release "$ROOT/openwrt/lock" 1.2.3 dev
+  expect "  and the release's is refused too" test "$rc" -ne 0
+  lock; cp "$T/record.json" "$RECORD"
+}
+rm "$ROOT/openwrt/lock/notices/libone2.txt"
+refused "without a notice no document is made" "the package libone2 states no licence and has no notice"
+rm "$RECORD"
+refused "without the record none is made" "source.json"
+sed -i "s/$BOUND/$UNNAMED/" "$ROOT"/openwrt/lock/packages/*.json
+refused "a tree the lock names and the record lacks refuses it" "lacks the tree"
+sed -i 's/"license": "MIT"}/"licence": "MIT"}/' "$ROOT/openwrt/lock/packages/dev.json"
+refused "a package lock without licences refuses it" "lacks read_on, or origin or license"
+
+sed -i "s|\"store\": \"$STORE_ADDRESS\", ||" "$ROOT/openwrt/lock/inputs.json"
+document release "$ROOT/openwrt/lock" 1.2.3 dev
+expect "a release's document of a lock that names no store is refused" test "$rc" -ne 0
+expect "  and says why" says "names no store"
+
+echo
+if [ "$failures" -eq 0 ]; then echo "source: every check passed"; else echo "source: $failures checks FAILED"; exit 1; fi

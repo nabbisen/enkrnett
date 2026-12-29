@@ -1,7 +1,8 @@
 #!/bin/bash
-# openwrt/store.sh publish and the offer of source it puts beside the files (RFC 018 §1.9;
-# ENK-BUILD-012), with a lock of three small files (ENK-BUILD-007). No network: a stand-in for gh
-# keeps a repository's releases in a folder.
+# openwrt/store.sh publish, with a lock of three small files (ENK-BUILD-007): the files, the index
+# and the document that says where their source is (RFC 018 §1.9; ENK-BUILD-012, 016; the
+# document's own tests are in source.sh). No network: a stand-in for gh keeps a repository's
+# releases in a folder.
 #
 #   tests/build/publish.sh
 set -euo pipefail
@@ -22,14 +23,14 @@ sha_of() { local s; s=$(sha256sum < "$1"); echo "${s%% *}"; }
 
 # ----- the lock and its files ------------------------------------------------------------------
 mkdir -p "$ROOT/openwrt/lock/packages" "$T/files" "$T/bin"
-cp "$REPO/openwrt/source_offer.py" "$ROOT/openwrt/"
+cp "$REPO/openwrt/source_document.py" "$ROOT/openwrt/"
 printf 'an SDK\n' > "$T/files/sdk.tar.zst"
 printf 'an Image Builder\n' > "$T/files/ib.tar.zst"
 printf 'a package\n' > "$T/files/one.apk"
 SDK=$(sha_of "$T/files/sdk.tar.zst"); IB=$(sha_of "$T/files/ib.tar.zst"); ONE=$(sha_of "$T/files/one.apk")
 UP=https://upstream.invalid/releases/9.9.9
 cat > "$ROOT/openwrt/lock/inputs.json" <<EOF
-{"format": 1, "openwrt": {"release": "9.9.9", "downloads": "$UP", "targets": {"t/a": {
+{"format": 1, "openwrt": {"baseline": "9.9", "release": "9.9.9", "downloads": "$UP", "targets": {"t/a": {
   "sdk": {"url": "$UP/targets/t/a/sdk.tar.zst", "sha256": "$SDK"},
   "image_builder": {"url": "$UP/targets/t/a/ib.tar.zst", "sha256": "$IB"}}}}}
 EOF
@@ -39,31 +40,24 @@ cat > "$ROOT/openwrt/lock/packages/first.json" <<EOF
  "from_image_builder": [{"name": "kernel", "version": "6.0-r1", "file": "kernel.apk", "origin": "feeds/base/kernel/linux", "license": "GPL-2.0-only"}],
  "packages": [{"name": "one", "version": "1.0~1", "path": "packages/x/base/one.apk", "sha256": "$ONE", "origin": "feeds/base/libs/one", "license": null}]}
 EOF
+# The record of the source files, and the notice of the package that states no licence. The source
+# files are the three files again, so that the store has three.
+record() {
+  cat > "$ROOT/openwrt/lock/source.json" <<EOF
+{"format": 1, "repository": "https://upstream.invalid/openwrt.git",
+ "trees": [{"commit": "aaaa", "file": "openwrt-aaaa.tar", "sha256": "$SDK"}, {"commit": "bbbb", "file": "openwrt-bbbb.tar", "sha256": "$IB"}],
+ "targets": {"t/a": [{"file": "config.buildinfo", "sha256": "$ONE", "read_from": "$UP/targets/t/a/config.buildinfo"},
+   {"file": "feeds.buildinfo", "sha256": "$ONE", "read_from": "$UP/targets/t/a/feeds.buildinfo"},
+   {"file": "version.buildinfo", "sha256": "$ONE", "read_from": "$UP/targets/t/a/version.buildinfo"}]},
+ "archives": [{"file": "one.tar.xz", "sha256": "$ONE", "trees": ["bbbb"]}]}
+EOF
+}
+record
+mkdir -p "$ROOT/openwrt/lock/notices"
+echo "the notice of one" > "$ROOT/openwrt/lock/notices/one.txt"
+printf '{"packages": {"one": {"archive": "%s", "members": ["one/LICENCE"], "read_on": "2000-01-03"}}}' "$ONE" > "$ROOT/openwrt/lock/notices.json"
 mkdir -p "$T/store"
 "$REPO/openwrt/store.sh" add "$T/store" "$T"/files/* > /dev/null
-
-# ----- the offer -------------------------------------------------------------------------------
-cp -r "$ROOT/openwrt/lock" "$T/release-lock"
-run python3 "$REPO/openwrt/source_offer.py" release "$T/release-lock" 1.2.3
-expect "a release's offer is written" test "$rc" -eq 0
-printf '%s\n' "$out" > "$T/release.md"
-expect "it names the branch" says 'branch `openwrt-9.9`'
-expect "it names the revision of the point release" says '`r1-aaaa`, as OpenWrt'"'"'s `version.buildinfo` gives it'
-expect "it names the bound for the feed's packages" says 'commit `bbbb` of the branch, or from an earlier one'
-expect "a package without a licence says so" says '| one | `1.0~1` | `feeds/base/libs/one` | Not stated by the package | feed: not later than the bound |'
-expect "a package inside the Image Builder is a row" says '| kernel | `6.0-r1` | `feeds/base/kernel/linux` | GPL-2.0-only | point release |'
-expect "every archive is a row" says "| \`sdk.tar.zst\` | \`$SDK\` | SDK, t/a |"
-expect "the last section speaks of images" says "Anyone who received these images"
-expect "without a store, the line on binary files is as before" says "the files were taken from \`$UP/\`"
-
-run python3 "$REPO/openwrt/source_offer.py" store "$ROOT/openwrt/lock" https://store.invalid/r
-printf '%s\n' "$out" > "$T/store.md"
-expect "the store's offer names its address" says 'https://store.invalid/r/<its SHA-256>'
-expect "the store's last section speaks of files" says "Anyone who received these files"
-expect "and of their publication" says "publication of these files."
-expect "the store's offer has no part of a release" test -z "$(grep -E '^## (Carried patches|Enkrnett)' "$T/store.md" || true)"
-table() { sed -n '/^### Every package/,/^## How to obtain/p' "$1" | sed '/^## Carried patches/,$d; /^## How to obtain/d; /^$/d'; }
-expect "both offers have one table of packages and archives" test "$(table "$T/release.md")" = "$(table "$T/store.md")"
 
 # ----- the stand-in for gh ---------------------------------------------------------------------
 cat > "$T/bin/gh" <<'EOF'
@@ -184,12 +178,12 @@ empty_repository
 publish
 expect "a whole run succeeds" test "$rc" -eq 0
 expect "it prints the address for the lock" says "https://github.com/owner/store/releases/download/9.9.9-1"
-expect "the files go first, then the index, then the offer" test "$(uploads)" = "${first}INDEX.tsv SOURCE-OFFER.md "
+expect "the files go first, then the index, then the document" test "$(uploads)" = "${first}INDEX.tsv SOURCE.md "
 expect "every upload is followed by a pause of a second" test "$(grep -A1 '^api --method POST https://uploads' "$GH/log" | grep -c '^sleep 1$')" -eq 5
 expect "the release is published" test "$(of "r['draft']")" = False
 expect "it holds five assets" test "$(of "len(r['assets'])")" -eq 5
 expect "every asset is read back before the release is published" test "$(sed -n '/--method PATCH/q; /^api -H/p' "$GH/log" | wc -l)" -eq 5
-expect "the offer beside the files names that address" grep -qF "releases/download/9.9.9-1/<its SHA-256>" "$GH/blob-$(asset_id SOURCE-OFFER.md)"
+expect "the document beside the files is that of the release" grep -qF 'This is release `9.9.9-1` of the Enkrnett input store.' "$GH/blob-$(asset_id SOURCE.md)"
 
 publish
 expect "a second run is refused" test "$rc" -ne 0
@@ -278,7 +272,7 @@ expect "nothing is published" test "$(of "r['draft']")" = True
 rm "$GH/fail-after-uploads"
 publish --resume
 expect "--resume goes on to the end" test "$rc" -eq 0 -a "$(of "r['draft']")" = False
-expect "it uploads only what was not there, and the two files" test "$(uploads)" = "$(printf '%s' "$first" | cut -d' ' -f3) INDEX.tsv SOURCE-OFFER.md "
+expect "it uploads only what was not there, and the two files" test "$(uploads)" = "$(printf '%s' "$first" | cut -d' ' -f3) INDEX.tsv SOURCE.md "
 
 # A draft with one asset incomplete, one of other bytes, and the two named files of an earlier run.
 draft_of_a_run() {
@@ -314,6 +308,53 @@ printf '%s' "$IB" > "$GH/lose"
 publish
 expect "a draft that lacks a file after the uploads is not published" test "$rc" -ne 0 -a "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
 expect "the run says so" says "does not hold exactly the files"
+
+# ----- what is refused before anything is created ----------------------------------------------
+empty_repository
+rm "$ROOT/openwrt/lock/notices/one.txt"
+publish
+expect "without a notice nothing is published" test "$rc" -ne 0 -a ! -s "$GH/log"
+expect "and the package is named" says "the package one states no licence and has no notice"
+echo "the notice of one" > "$ROOT/openwrt/lock/notices/one.txt"
+
+# One release takes 998 files beside the index and the document. 999: the three, and 996 more
+# source archives.
+cp -r "$T/store" "$T/store.aside"
+python3 - "$ROOT/openwrt/lock/source.json" "$T/store" <<'EOF'
+import hashlib, json, sys
+path, store = sys.argv[1:]
+record = json.load(open(path))
+for n in range(996):
+    data = f"source {n}\n".encode()
+    sha = hashlib.sha256(data).hexdigest()
+    open(f"{store}/{sha}", "wb").write(data)
+    record["archives"].append({"file": f"{n}.tar.xz", "sha256": sha, "trees": ["bbbb"]})
+json.dump(record, open(path, "w"))
+EOF
+empty_repository
+publish
+expect "more than 998 files are refused before anything is created" test "$rc" -ne 0 -a ! -s "$GH/log"
+expect "the run says which limit" says "999 files and one release takes 998"
+rm -rf "$T/store"; mv "$T/store.aside" "$T/store"
+record
+
+# 2 GiB of zeros, sparse: it takes no room.
+truncate -s 2147483648 "$T/large"
+LARGE=$(sha_of "$T/large")
+mv "$T/large" "$T/store/$LARGE"
+python3 - "$ROOT/openwrt/lock/source.json" "$LARGE" <<'EOF'
+import json, sys
+path, sha = sys.argv[1:]
+record = json.load(open(path))
+record["archives"].append({"file": "large.tar.xz", "sha256": sha, "trees": ["bbbb"]})
+json.dump(record, open(path, "w"))
+EOF
+empty_repository
+publish
+expect "a file of 2 GiB is refused before anything is created" test "$rc" -ne 0 -a ! -s "$GH/log"
+expect "the run says which limit and which file" says "a file of 2 GiB or more does not fit a release: large.tar.xz"
+rm "$T/store/$LARGE"
+record
 
 echo
 if [ "$failures" -eq 0 ]; then echo "publish: every check passed"; else echo "publish: $failures checks FAILED"; exit 1; fi

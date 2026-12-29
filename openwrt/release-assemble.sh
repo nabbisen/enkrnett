@@ -1,7 +1,7 @@
 #!/bin/bash
 # Assembles what a release publishes beside its images (chapter 11 §6 item 6; ENK-BUILD-012):
-# the images named per ENK-RLS-002, their hashes, the lock, the written source offer, the build
-# report, and a draft of the release index for the signing host to sign. Nothing here signs
+# the images named per ENK-RLS-002, their hashes, the lock and the record of its source files, the
+# document that says where the source is, the build report, and a draft of the release index for the signing host to sign. Nothing here signs
 # anything: the key is on the signing host and never on CI (ENK-RLS-007).
 #
 #   openwrt/release-assemble.sh VERSION [--images DIR] [--out DIR] [--sequence N --notes-url URL]
@@ -69,6 +69,8 @@ cat "$OUT/SHA256SUMS" | sed 's/^/  /'
 echo "## the lock (ENK-BUILD-007)"
 cp "$LOCK" "$OUT/lock/inputs.json"
 cp "$ROOT"/openwrt/lock/packages/*.json "$OUT/lock/packages/"
+cp "$ROOT/openwrt/lock/source.json" "$ROOT/openwrt/lock/notices.json" "$OUT/lock/"
+mkdir -p "$OUT/lock/notices" && cp "$ROOT"/openwrt/lock/notices/*.txt "$OUT/lock/notices/"
 cp "$ROOT/Cargo.lock" "$OUT/lock/Cargo.lock"
 cp "$ROOT/ui/package-lock.json" "$OUT/lock/ui-package-lock.json"
 for p in "$ROOT"/openwrt/patches/*.patch; do [ -f "$p" ] && cp "$p" "$OUT/lock/patches/"; done
@@ -94,9 +96,10 @@ print("`.github/workflows/ci.yml`, jobs *mips* and *ui*.")
 EOF
 cat "$OUT/build-report.md" | sed -n 6,20p | sed 's/^/  /'
 
-echo "## the source offer (ENK-BUILD-012)"
-python3 "$ROOT/openwrt/source_offer.py" release "$OUT/lock" "$VERSION" > "$OUT/source-offer.md"
-sed -n 1,12p "$OUT/source-offer.md" | sed 's/^/  /'
+echo "## where the source is (ENK-BUILD-012)"
+PROFILES=$(for r in $REPORTS; do json_value "$r" "['profile']"; done)
+python3 "$ROOT/openwrt/source_document.py" release "$OUT/lock" "$VERSION" $PROFILES > "$OUT/source.md"
+sed -n 1,12p "$OUT/source.md" | sed 's/^/  /'
 
 if [ -n "$SEQUENCE" ] && [ -n "$NOTES_URL" ]; then
   echo "## the index to sign (ENK-RLS-006)"
