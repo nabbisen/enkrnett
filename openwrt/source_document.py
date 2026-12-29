@@ -233,9 +233,9 @@ def store_document(lock_dir, tag):
         out += [
             "## The Image Builders and SDKs",
             "",
-            "Each is OpenWrt's own build output for its target at revision",
-            f"`{lock.target_revision}`. Its source is the first tree, and the archives that OpenWrt's build",
-            "fetches for that tree under the target's configuration. All of them are in this release.",
+            f"Each is OpenWrt's own build output for its target at revision `{lock.target_revision}`. Its source",
+            "is the first tree, and the archives that OpenWrt's build fetches for that tree under the",
+            "target's configuration. All of them are in this release.",
             "",
         ]
         out += table(("File name", "SHA-256", "What it is"), archives) + [""]
