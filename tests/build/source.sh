@@ -20,7 +20,8 @@ expect() {
   local what=$1; shift
   if "$@"; then echo "ok    $what"; else echo "FAIL  $what (exit $rc)"; printf '%s\n' "$out" | sed 's/^/      /'; failures=$((failures + 1)); fi
 }
-says() { grep -qF -- "$1" <<< "$out"; }
+# The whole text, several lines included (grep would take each line as a pattern of its own).
+says() { [[ "$out" == *"$1"* ]]; }
 silent_on() { ! says "$1"; }
 sha_of() { local s; s=$(sha256sum < "$1"); echo "${s%% *}"; }
 
@@ -124,6 +125,14 @@ expect "a tree made again has the same hash" test "${again%% *}" = "$(record "r[
 cp "$RECORD" "$T/first.json"
 tool
 expect "a second run writes the same file" cmp -s "$RECORD" "$T/first.json"
+
+# The record's order is its own, not that of what the tool was handed.
+printf 'cc\ta.tar\t1\n' > "$T/trees.tsv"
+printf 't/b\tz\t2\tu\nt/a\tb\t3\tu\nt/a\ta\t4\tu\n' > "$T/records.tsv"
+printf 'zz\t5\tcc\nmm\t6\tcc\naa\t7\tcc\n' > "$T/archives.tsv"
+run python3 "$REPO/openwrt/source_record.py" write "$T/order.json" u "$T/trees.tsv" "$T/records.tsv" "$T/archives.tsv"
+order=$(python3 -c "import json; r=json.load(open('$T/order.json')); print(*[a['file'] for a in r['archives']], *[t + ':' + f['file'] for t, v in r['targets'].items() for f in v])")
+expect "the record is sorted by target and file name" test "$order" = "aa mm zz t/a:a t/a:b t/b:z"
 
 # stops WHAT MESSAGE: the tool stops with the message and writes no record.
 stops() {
