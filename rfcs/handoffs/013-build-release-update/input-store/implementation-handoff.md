@@ -131,6 +131,7 @@ step's work the one function and the table of every package stay.
 | 5 | Only then publishes the release, not marked as latest, and prints the address that goes into the lock: `https://github.com/REPOSITORY/releases/download/TAG` |
 | 6 | When the host refuses (an answer of the 400s: a limit, a right that is missing, a name that is taken), it stops at once with the draft as it is, prints what the host said, and says that `--resume` goes on. It never sends a refused request again by itself |
 | 7 | When an upload fails by the host's or the connection's fault (an answer of the 500s, or none), it removes what that try left in the draft under the file's name, whatever its state, waits, and tries again: three tries in all, then it stops as in row 6 |
+| 8 | When the request that publishes fails in that way, the tool does not know whether the release is published. It reads the release and says what is true: published, with the address, ending well; or still a draft, with `--resume`. It never says "nothing is published" of a release it has not read (added 2026-12-30) |
 
 It never touches a published release, and removes nothing but a wrong or incomplete asset of a
 draft.

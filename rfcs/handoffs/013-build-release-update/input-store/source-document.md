@@ -136,7 +136,10 @@ last part are as above, with one change: where `SOURCE.md` says "When this relea
 
 Its table names the two trees, because the parts below it use their names, and gives each
 address whole: `{store address}` is the address the lock holds, and a file of the store is at
-that address, a stroke and the file's SHA-256, the two named files at their names.
+that address, a stroke and the file's SHA-256, the two named files at their names. Where every
+file's address is meant, it is said in words: the store's address with a stroke after it is an
+address too, in a page that makes links, and answers "not found" (corrected 2026-12-30, found
+by the development team).
 
 ````markdown
 # The source of Enkrnett {version}
@@ -155,7 +158,7 @@ under *Carried patches*."} This document says where the source of each is.
 | The OpenWrt files | Release `{tag}` of the Enkrnett input store. Its document names every file of the source, each under its SHA-256, beside the files the images were built from: {store address}/SOURCE.md |
 | **The tree of OpenWrt {release}:** OpenWrt's source tree at the revision of OpenWrt {release}, commit `{release commit}` | In that release of the store: {store address}/{sha256} |
 | **The tree of the feed:** OpenWrt's source tree at the revision that bounds the feed's packages, commit `{bound commit}` | In that release of the store: {store address}/{sha256} |
-| The record | `lock/` of this release names every file the images were built from, and `lock/source.json` every file of their source, by SHA-256. A file of the store is at {store address}/ followed by its SHA-256 |
+| The record | `lock/` of this release names every file the images were built from, and `lock/source.json` every file of their source, by SHA-256. Each of these files has the address of the store's document above, with its SHA-256 in the place of `SOURCE.md` |
 ````
 
 ## What the tool is given, and what it must refuse
@@ -164,4 +167,4 @@ under *Carried patches*."} This document says where the source of each is.
 |---|---|
 | The lock directory, with `source.json` and the notices | A package lock without `origin` or `read_on`; a missing `source.json`; a tree the package locks name that `source.json` lacks |
 | For the store: the release's tag | A package whose `license` is `null` and that has no notice |
-| For a release of Enkrnett: the version, and the store's address from the lock | A lock that names no store |
+| For a release of Enkrnett: the version, and the store's address from the lock | A lock that names no store. A lock directory without `patches/`: an assembled release has one, empty when nothing is carried, and without it the document would say that nothing of OpenWrt's is changed |
