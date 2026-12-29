@@ -22,6 +22,7 @@ TEST_GLOBS = [
     "ui/scripts/*.mjs",
     "tests/browser/tests/*.ts",
     "tests/vm/*.sh",
+    "tests/build/*.sh",
     "openwrt/*.sh",
     "ui/scripts/*.mjs",
 ]

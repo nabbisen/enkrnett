@@ -161,6 +161,18 @@ jobs:
           name: enkrnett-release-unsigned
           path: openwrt/out/release
 
+  tools:
+    name: Tests of the build tools, without a network
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every script of tests/build, with no network
+        run: |
+          sudo unshare --net -- runuser -u "$USER" -- bash -c '
+            status=0
+            for t in tests/build/*.sh; do echo "== $t"; bash "$t" || status=1; done
+            exit $status'
+
   book:
     name: mdBook builds
     runs-on: ubuntu-latest

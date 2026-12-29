@@ -3,6 +3,7 @@
 | Path | Content |
 |---|---|
 | `lib.sh` | Shared by the scripts here and in `tests/vm`: the lock's values, archives fetched by URL and checked against the lock's SHA-256 (`openwrt/.cache/ib/<target>/`, `sdk/`, `mirror/`), the profiles |
+| `store.sh` | The input store (RFC 018 §1.9): a directory or an `https://` address where the file with SHA-256 `H` is at `<store>/H`. `add` copies files in and never overwrites; `check` reads every file of the lock from a store and names each one that is missing or wrong; `index` lists what the lock names in a store directory. The builds do not read the store yet |
 | `build-mips.sh` | Builds `enkrnettd` for `mipsel_24kc` with the pinned SDK toolchain and Rust nightly, measures the budgets of chapter 8, with `--package` builds the OpenWrt package, with `--twice` builds the daemon again and compares (ENK-BUILD-009) |
 | `lock-packages.sh` | Writes `lock/packages/<profile>.json`: every OpenWrt package the profile's image installs, with version, path and SHA-256 (ENK-BUILD-007); run on purpose, reviewed as a diff |
 | `build-image.sh` | Builds a profile's images from the lock: the pinned Image Builder, the locked packages and no live feed (ENK-BUILD-008), the carried patches applied, the `from-image` witness, the names of ENK-RLS-002; `--twice` compares two builds (ENK-BUILD-010) |
