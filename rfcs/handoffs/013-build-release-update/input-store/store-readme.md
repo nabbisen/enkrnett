@@ -15,16 +15,17 @@ Settings of the repository, for whoever creates it:
 | Visibility | Public | ENK-BUILD-013 |
 | Immutable releases | On, before the first release is published | Assets and tags cannot be changed afterwards |
 | Issues, wiki, discussions, projects | Off | Questions belong in the project's repository; one place |
-| Description | "Input store of Enkrnett: the exact OpenWrt files its builds read. Not a release, not a package feed." | Read before anything else |
+| Description | "Input store of Enkrnett: the exact OpenWrt packages its builds read, and their source. Not a release, not a package feed." | Read before anything else |
 
 ---
 
 # Enkrnett input store
 
-This repository holds the exact files of [OpenWrt](https://openwrt.org/) that the builds of
-[Enkrnett](https://github.com/nabbisen/enkrnett) read: Image Builders, SDKs and packages. It
-holds their source beside them. It exists so that an Enkrnett release can be rebuilt, byte for
-byte, after OpenWrt's own servers have moved on.
+This repository holds the exact packages of [OpenWrt](https://openwrt.org/) that the firmware
+images of [Enkrnett](https://github.com/nabbisen/enkrnett) are built with, and their source
+beside them. It exists because OpenWrt's package feed moves: a package that a build read one
+month may be gone the next, or replaced under the same name. With these files, and with
+OpenWrt's own Image Builder and SDK, an Enkrnett release can be rebuilt byte for byte.
 
 ## What this is not
 
@@ -32,6 +33,7 @@ byte, after OpenWrt's own servers have moved on.
 |---|---|
 | A release of Enkrnett. There is no firmware to install here | The releases of the Enkrnett repository |
 | A package feed. The files are named by hash and not by package, there is no package index, and a router cannot install from here | OpenWrt's own feeds |
+| A copy of OpenWrt's Image Builder or SDK. Enkrnett's builds use them and do not pass them on; Enkrnett's lock names each by its address and its SHA-256 | OpenWrt's download server |
 | A source of current OpenWrt packages. These files are kept as they were on the day a build's inputs were fixed; many have been replaced upstream since, some for security reasons | OpenWrt's download server |
 
 ## How it is laid out
@@ -39,7 +41,7 @@ byte, after OpenWrt's own servers have moved on.
 One release per lock of Enkrnett's inputs, named by the OpenWrt point release of its archives
 and a serial: `25.12.5-1`.
 
-In a release, every file is an asset named by its SHA-256, in lower case: the files a build
+In a release, every file is an asset named by its SHA-256, in lower case: the packages a build
 reads and the files of their source alike. Nothing else addresses a file:
 
 ```
@@ -50,7 +52,7 @@ Two more assets are for people:
 
 | Asset | Content |
 |---|---|
-| `INDEX.tsv` | For each file: hash, size, file name, and where it was read from. For an archive of original source that is OpenWrt's repository and the commit whose recipes name the archive; OpenWrt's build fetched it from the place the recipe gives |
+| `INDEX.tsv` | For each file: hash, size, file name, and where it was read from. For an archive of original source that is the commit of OpenWrt's source tree and the recipe the archive was fetched for; OpenWrt's build fetched it from the place the recipe gives |
 | `SOURCE.md` | Where the source of every file in this release is: in the same release. It names each part |
 
 A release is complete when it is published. The host then lets no file of it be changed, added
@@ -71,9 +73,12 @@ source and the licence it states.
 
 The source is not offered on request: it is here. Each release holds OpenWrt's source tree at
 the revisions `SOURCE.md` names, OpenWrt's record of each build's configuration, and the
-archives of original source that OpenWrt's build fetches for them. `SOURCE.md` says which file
-is which and how exactly the trees match the files. Where an archive that OpenWrt's build
-fetches is not held, it says which and why.
+archives of original source that OpenWrt's build fetches for these packages and for the kernel
+of an image. `SOURCE.md` says which file is which and how exactly the trees match the files.
+
+A few packages are firmware, which its makers publish in binary form only. For those the
+archive holds the firmware as its maker published it, and `SOURCE.md` prints the notice under
+which each is passed on.
 
 If a file is missing, or is not what `SOURCE.md` says it is, tell the Enkrnett project:
 https://github.com/nabbisen/enkrnett/issues.

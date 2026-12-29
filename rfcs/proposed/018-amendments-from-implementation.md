@@ -3,7 +3,7 @@
 **Status.** Proposed
 **Tracks.** The deviations recorded by releases 0.1.0 to 0.3.0 and by the design documents, and
 the review of the project at 0.3.0 (2026-12-28). Owner's decisions D-21 and D-22 of that date,
-and D-25 and D-26 of 2026-12-29.
+and D-25 and D-26 of 2026-12-29, and D-27 of 2026-12-30.
 **Touches.** RFC 002, 003, 004, 005, 010, 011, 012, 013, 014, 015, 017. Specification chapters
 2, 5, 6, 8, 9, 11 and 14, and the requirement tables. Identifiers keep their numbers; new
 requirements continue each area's numbering.
@@ -47,7 +47,7 @@ start.
 | 9 | The reasons of a failed update (RFC 015) | One more: `install_failed` | **Accept.** §1.7 |
 | 10 | The daemon verifies the image (ENK-UPD-003) | The root side verifies it a second time from a copy the daemon cannot reach | **Accept**; RFC 019 extends it |
 | 11 | What a device profile declares (ENK-TIER-002) | Also an `update` block: the free memory an installation needs and how long it takes | **Accept.** §1.8 |
-| 12 | Packages come from the project's pinned mirror (ENK-BUILD-008) | They are read from OpenWrt's download tree by the path and hash the lock names | **Revert, and designed again.** The download tree moved under the lock in 2026-12; a mirror cannot be built of a tree that moves. An input store addressed by hash, which holds the source of its files as well (owner, D-25 and D-26). §1.9 |
+| 12 | Packages come from the project's pinned mirror (ENK-BUILD-008) | They are read from OpenWrt's download tree by the path and hash the lock names | **Revert, and designed again.** The download tree moved under the lock in 2026-12; a mirror cannot be built of a tree that moves. An input store addressed by hash, for the packages and their source; OpenWrt's Image Builder and SDK are read from OpenWrt by hash and are not passed on (owner, D-25, D-26 and D-27). §1.9 |
 | 13 | One guide in every language of the UI (ENK-INST-001) | English only; Japanese is a future plan (owner, 2026-11-27) | **Accept.** §1.10 |
 | 14 | The setup network's name ends with four characters of the label address (ENK-OWN-004) | The name is `Enkrnett Setup XXXX` | **Accept**, with §2.6 |
 | 15 | The Japanese sentence of `update.failed.wrong_baseline` (RFC 017 §5.6) | Corrected in the catalogue: the RFC's sentence used a word its own list forbids | **Accept.** §1.11 |
@@ -138,7 +138,7 @@ nothing changed.
 **ENK-TIER-002** gains: *…and, for updates, the free memory an installation needs and the time
 it takes on that device.*
 
-### 1.9 Where a build's files come from (row 12): reverted, and designed again (owner, D-25 and D-26)
+### 1.9 Where a build's files come from (row 12): reverted, and designed again (owner, D-25, D-26 and D-27)
 
 **What was found.** The deviation assumed that a release's download tree stands still. It does
 not, and not by accident: the package directories under `releases/25.12.5/`, under
@@ -154,7 +154,7 @@ Three more things follow from the same fact.
 
 | # | Found | Follows |
 |---|---|---|
-| 1 | A build reads archives besides the packages, the Image Builders and SDKs, from upstream only. The lock of 0.3.0 names six; one of them no script reads | The project's copy holds them as well, all six: what a lock on the trunk names is in the store |
+| 1 | A build reads archives besides the packages, the Image Builders and SDKs, from upstream only. The lock of 0.3.0 names six; one of them no script reads. All six still have the hashes of the lock: the directory of a point release's targets has not changed since OpenWrt wrote it | They are OpenWrt's tools, and they stand still. A build goes on reading them from OpenWrt, by the hash in the lock (*What the project passes on*, below). The one no script reads leaves the lock |
 | 2 | The revision the lock records for the offer of source is the tag's. It did not build at least 14 of the base packages of each image | The record is made from the packages themselves |
 | 3 | An image is the point release in its kernel and target files, and the series as read on the lock day in its base packages | The lock says so |
 
@@ -174,17 +174,60 @@ them.
 |---|---|---|
 | 1 | The lock stays the only authority: a file is what its SHA-256 in the repository says | The store is never trusted. Whoever controls it can withhold a file, never alter one |
 | 2 | The store is addressed by hash and by nothing else | It cannot hold two things under one name, cannot be out of date, cannot disagree with the lock |
-| 3 | Only the relock tool reads OpenWrt. A build reads the store and nothing else; there is no fallback | "Never from the live feeds" holds by construction, not by a setting. A missing file stops the build and names the hash |
-| 4 | The store holds every file a build reads, archives and packages alike | Rule 3 could not hold otherwise |
+| 3 | Only the relock reads OpenWrt's feed. A build reads its packages from the store and from nowhere else; there is no fallback | "Never from the live feeds" holds by construction, not by a setting. A missing file stops the build and names the hash |
+| 4 | The store holds every package a build reads. It does not hold OpenWrt's Image Builder and SDK: a build reads those from OpenWrt, at the address and under the SHA-256 the lock names | Rule 3 could not hold otherwise for the packages. The two archives are another matter (*What the project passes on*, below) |
 | 5 | A lock and its store are made together; the commit that changes the lock reaches the trunk after the store answers for it | A lock that cannot be built cannot reach the trunk |
 | 6 | Nothing is removed | No rule is needed about which release is still installed somewhere |
 | 7 | Public; reading needs no credential | By rule 1 there is nothing to protect. The images contain these files, so whoever receives an image is owed them and their source in any case |
-| 8 | Two places: the public one, and one offline with the owner, which a build can be pointed at | Neither an account nor a disk is a single point; the second copy is tested by use |
-| 9 | The store holds the source of its files, public from its first file (*The source*, below) | Publishing the store distributes the programs in it. Whoever distributes a program must be able to give its source, and must not need another's server for that |
-| 10 | The word is *input store*. In the lock, the upstream address of a file is kept as where it was read from, and is no longer where it is fetched | A reader of the lock sees the two as two things |
+| 8 | Two places: the public one, and one offline with the owner, which a build can be pointed at. The offline place holds the Image Builder and SDK archives as well | Neither an account nor a disk is a single point; the second copy is tested by use. With the offline place a release can be built again with no network, and without OpenWrt |
+| 9 | The store holds the source of what the project passes on, public from its first file (*The source*, below) | Publishing the store distributes the programs in it. Whoever distributes a program must be able to give its source, and must not need another's server for that |
+| 10 | The word is *input store*. In the lock, the upstream address of a package is kept as where it was read from, and is no longer where it is fetched. The address of an Image Builder or an SDK is where a build fetches it | A reader of the lock sees the two as two things |
 
 Files named by hash and without an index cannot serve as a package feed. Nobody can point a
 device's package manager at the store by mistake.
+
+**What the project passes on, and what it only uses (owner, D-27).** The first design of the
+store, and the first measurement of its source, put the Image Builders and SDKs into it beside
+the packages. Before the first publication that was weighed against what it obliges, and it did
+not hold.
+
+| # | Found | Why it cannot stay |
+|---|---|---|
+| 1 | Of the 3.16 GB measured, the packages are 13 MB. The six archives are 1.02 GB, and 0.99 GB more is source that is there only because of them | The store exists for the packages: they are what moved under the lock |
+| 2 | Nobody can say what exactly an Image Builder or an SDK was built from. The rule had to take every archive that OpenWrt's build fetches for a target, 135 in all | Among them: one that carries no licence and is the source of no file of the store; a second firmware collection; vendor drivers; the source of a compiler of which nothing is in any file of the store. A store that calls all of that "the source" says more than is true |
+| 3 | An Image Builder holds some 2,600 files and an SDK some 36,500. One file found inside an Image Builder, a part of boot loaders for other devices, has no licence | To publish an archive is to answer for all of it. Nobody has read these, and nobody reasonably can |
+| 4 | The directory of a point release's targets stands still. OpenWrt writes it once, with a signed list of its files; the archives of every release back to 17.01 are still served at their first address (asked 2026-12-30) | The reason for the store, a feed that moves, does not apply to these files |
+
+So the project draws one line, the line it already draws for every other tool it builds with.
+
+| | What an image is made of | What a build only uses |
+|---|---|---|
+| Of OpenWrt | The packages; the kernel and the three packages that an image takes out of the Image Builder | The Image Builder and the SDK, as archives |
+| The project | Passes it on: in its images, and the packages in the store | Does not pass it on |
+| A build reads it | The packages from the store, by hash | From OpenWrt, at the address the lock names, checked against the lock's SHA-256 before use |
+| Its source | In the store, and exactly that (*The source*, below) | OpenWrt's to give |
+| Kept by the project | In the public store and in the offline place | In the offline place only |
+| Treated like | — | The Rust toolchain, the crates and the UI's packages, which are read from their makers under a lock |
+
+What this gives up is said plainly. A build reads files from OpenWrt's server again: five, fixed
+and checked, where it was 312 that moved. A day on which that server does not answer is a red
+day in CI. A stranger who builds an old release depends on OpenWrt still serving its archives;
+the project does not, having the offline place. If OpenWrt's keeping of its release files ever
+fails, the store can take them in then: it returns a file given its hash, whatever the file.
+The other direction is closed, because a release of the store cannot be taken back.
+
+*How a build is pointed.* Without a setting it does what the lock says: the packages from the
+lock's store, the two archives from OpenWrt. Pointed at a store of one's own (a directory or an
+address), it reads everything there, the two archives as well, and nothing anywhere else: that
+is the offline place, and it is a store the relock has just filled. In neither way is there a
+second place to fall back on.
+
+*What an image takes out of the Image Builder.* The kernel, with its device tree and its
+loader; the packages `base-files`, `kernel` and `libc`; and, in an image for x86, GRUB's boot
+images. Each has its recipe in OpenWrt's tree, and its source is held like a package's. A
+profile whose image would take anything more, a boot loader of a device for one, is admitted
+only when the recipe of that part is named with the profile and its source and licence have
+been read: the unlicensed file of row 3 sits in exactly such a part.
 
 **The source (owner, D-26).** The accepted text asks for a *written offer* of source: a promise
 to send the source to whoever asks, for three years. Before the store's first publication the
@@ -203,9 +246,9 @@ as the files: by hash, in the store, public.
 |---|---|
 | OpenWrt's source tree | One archive for each revision the lock names: the revision of the point release, and the bound for the feed's packages. Each is made from OpenWrt's repository by a command the document states, so that anyone can make the same bytes and compare |
 | The build configuration | OpenWrt's own record of the build of each target: `config.buildinfo`, `feeds.buildinfo`, `version.buildinfo` |
-| The source archives of the point release | Every archive that OpenWrt's build fetches in the first tree under each target's configuration. This is the source of the Image Builders, the SDKs, the targets' packages and the packages inside the Image Builders |
-| The source archives of the feed's packages | Every archive that the recipe of a locked feed package names, in the second tree |
-| Where | In the input store, each file under its SHA-256. A release of the store holds the files and their source side by side |
+| The source archives | For every locked package, and for what an image takes out of the Image Builder: every archive that OpenWrt's own build fetches for its recipe, in the tree it was built at. Each recipe is fetched by itself, under a configuration that selects the lock's packages and nothing more, and the record says which recipe fetched which archive. With them the kernel's archive, and the compiler's and the C library's, from which `libc` and its like are built |
+| What is not held | An archive that is the source of nothing the project passes on. A recipe can name archives for packages the lock does not hold; under that configuration OpenWrt's build does not fetch them |
+| Where | In the input store, each file under its SHA-256. A release of the store holds the packages and their source side by side |
 | The record | `openwrt/lock/source.json`, beside the lock: every source file with its name and its SHA-256. The store's tool treats these files as it treats every other: it checks them, lists them and publishes them |
 | Who reads upstream | The relock, as for the files (rule 3). No build reads a source file |
 
@@ -238,18 +281,19 @@ that is still to be done, and asks nobody for an address.
 **The requirements.** Each is due at 0.3.1.
 
 **ENK-BUILD-007 (changed).** *The repository shall contain a lock of every input of a release:
-the Image Builder and SDK archives and their hashes; the list of OpenWrt packages with versions
-and hashes; the address of the input store; the Rust toolchain and the Cargo lock; the UI
+the Image Builder and SDK archives with their addresses at OpenWrt and their hashes; the list of
+OpenWrt packages with versions and hashes; the address of the input store; the Rust toolchain and the Cargo lock; the UI
 package lock; the carried patches (RFC 011 ENK-CFG-004). The lock shall name no input that no
 build reads, and shall state the day on which the series' package feed was read. The source
 files of ENK-BUILD-016 shall be listed beside the lock, apart from the inputs.*
 *Verification:* inspection.
 
-**ENK-BUILD-008 (changed).** *Every file of OpenWrt that a build reads, archive or package,
-shall be taken from the project's input store by its SHA-256, and from nowhere else. No build
-shall read OpenWrt's download tree or a package feed. CI shall keep no copy of these files
-between runs.* *Verification:* CI: the build jobs run with OpenWrt's download host unreachable,
-and fail when it answers.
+**ENK-BUILD-008 (changed).** *Every package of OpenWrt that a build reads shall be taken from
+the project's input store by its SHA-256, and from nowhere else. Of OpenWrt's own servers a
+build shall read only the Image Builder and SDK archives that the lock names, and shall use
+none before it has the lock's SHA-256. No build shall read a package feed. CI shall keep no
+copy of any of these files between runs.* *Verification:* CI: the build jobs fetch the
+archives, then run with OpenWrt's download host unreachable, and fail when it answers.
 
 **ENK-BUILD-012 (changed).** *Every release shall publish, beside the images: the lock, the
 hashes, the signatures, and a document that says where the source of every program in the
@@ -261,26 +305,31 @@ shall be published with the input store, from its first file.* *Verification:* r
 checklist; the store.
 
 **ENK-BUILD-013 (new).** *The input store shall return a file given its SHA-256, and shall be
-addressed in no other way. It shall hold every file of every lock that has reached the trunk,
-and nothing shall be removed from it. It shall be public, and reading it shall need no
-credential.* *Verification:* CI, which holds no credential for it; inspection.
+addressed in no other way. It shall hold the packages of every lock that has reached the trunk
+and the source files of ENK-BUILD-016, and no other file of OpenWrt. Nothing shall be removed
+from it. It shall be public, and reading it shall need no credential.* *Verification:* CI, which holds no credential for it; inspection.
 
-**ENK-BUILD-014 (new).** *Only the relock shall read OpenWrt's download tree, its repository
+**ENK-BUILD-014 (new).** *Only the relock shall read OpenWrt's package feed, its repository
 and the archives its recipes name. It shall verify OpenWrt's signatures on what it reads, write
 the lock and the record of the source files, and place every file they name in a store. A
 commit that changes the lock shall reach the trunk only after the public store answers for
-every hash in both.* *Verification:* CI on the commit that changes the lock; inspection of the
+every package of the lock and every source file, and OpenWrt's server for every Image Builder
+and SDK archive.* *Verification:* CI on the commit that changes the lock; inspection of the
 tool.
 
 **ENK-BUILD-015 (new).** *The input store shall exist in two places: the public one, and one
-offline with the owner. A release shall not be signed until both answer for every hash of its
-lock and of its source files.* *Verification:* release checklist.
+offline with the owner, which shall hold the Image Builder and SDK archives of every lock as
+well. A release shall not be signed until the public place answers for every package and every
+source file of its lock, and the offline place for every file the lock names.* *Verification:* release checklist.
 
-**ENK-BUILD-016 (new).** *For every lock, the input store shall hold the source of the files it
-holds: OpenWrt's source tree at each revision the lock names, OpenWrt's record of the build
-configuration of each target, and every archive that OpenWrt's recipes name for the locked
-files, each under its SHA-256. The source shall be public with the store's first file. A
-package that states no licence shall be locked only with its notice in the repository.*
+**ENK-BUILD-016 (new).** *For every lock, the input store shall hold the source of every
+program of OpenWrt that the project passes on, in the store or in an image: OpenWrt's source
+tree at each revision the lock names, OpenWrt's record of the build configuration of each
+target, and every archive that OpenWrt's build fetches for the recipe of a locked package, for
+the kernel, and for whatever else an image takes out of the Image Builder, each under its
+SHA-256. It shall hold no archive that is the source of none of these. The source shall be
+public with the store's first file. A package that states no licence shall be locked only with
+its notice in the repository.*
 *Verification:* the store's check; inspection.
 
 **One build is not yet under ENK-BUILD-008.** The image of the test VM is assembled from the
@@ -521,7 +570,7 @@ but ENK-MGMT-008, which waits for measurement M-1 and is deferred by the owner.
 - Three work packages may start: `018 / corrections` (§1.4, §1.7, §2), `011 / transactions`
   (§1.6 step 1) and, behind RFC 019 and 020, `002 / separation`.
 - Package `013 / input-store` (§1.9) is already under way when this RFC is read: it repairs the
-  trunk and rests on the owner's decisions D-25 and D-26.
+  trunk and rests on the owner's decisions D-25, D-26 and D-27.
 - The project makes no written offer of source. It holds the source of every file it
   distributes, and says where.
 - The API changes in three places before anyone outside depends on it: `validating` goes,

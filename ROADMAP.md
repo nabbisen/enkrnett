@@ -6,10 +6,11 @@ people at it. The order below puts the corrections first; the owner authorized i
 Nothing has been published for operators, and no release key exists.
 **Trunk.** `vm` is green. `ci` is red since 2026-12-28 in its `images` job, for a cause outside the
 repository: OpenWrt's package feed moved under the lock of 0.3.0
-(`docs/src/contributors/upstream-watch.md`). The owner decided the repair on 2026-12-29: the
-project's own input store, which also holds the source of its files (RFC 018 §1.9). Package
+(`docs/src/contributors/upstream-watch.md`). The owner decided the repair on 2026-12-29 and
+2026-12-30: the project's own input store for the packages, which also holds their source;
+OpenWrt's Image Builder and SDK are read from OpenWrt by hash (RFC 018 §1.9). Package
 `013 / input-store` builds it and comes before everything else.
-**Updated.** 2026-12-29
+**Updated.** 2026-12-30
 
 An order of work, not a calendar. Nothing here carries a date, a duration or a time limit: each
 item says what it comes after and when it is finished. Sizes (S, M, L) are relative; they say how
@@ -44,7 +45,7 @@ describe behaviour that the two releases before them still change.
 
 | Release | Theme | Content | Comes after | Ends when |
 |---|---|---|---|---|
-| **0.3.1** | Maintenance | The repository says what is true: RFC 018, the roadmap, the [open-requirements register](docs/src/verification/open.md). Every build reads the project's own input store and nothing of OpenWrt's directly. The baseline is OpenWrt 25.12.7. CI has its gates; the image build no longer depends on the build host. | — (the last step of `013 / ci-and-build-gates` needs RFC 018 accepted) | Both workflows green on the commit to be tagged; the update from 0.3.0 tested on the VM |
+| **0.3.1** | Maintenance | The repository says what is true: RFC 018, the roadmap, the [open-requirements register](docs/src/verification/open.md). Every build reads its packages from the project's own input store, and of OpenWrt's servers only the Image Builder and SDK archives the lock names. The baseline is OpenWrt 25.12.7. CI has its gates; the image build no longer depends on the build host. | — (the last step of `013 / ci-and-build-gates` needs RFC 018 accepted) | Both workflows green on the commit to be tagged; the update from 0.3.0 tested on the VM |
 | **0.3.2** | Daemon | A change is checked against what the radio does, and recovery after a failure or a power cut is repeatable. Setup, responses and password checks hold under misuse. | 0.3.1; RFC 018 accepted | The VM suites with stations pass for a replaced password and for each change of mode; the power-cut test passes at every step |
 | **0.3.3** | Boundary and image | The root side takes nothing on trust from the daemon's user (RFC 019). An image has a base configuration of its own; its first boot and its Erase are tested (RFC 020). Separation rests on nothing Enkrnett does not own. The protection report can tell. | 0.3.2; RFC 019 and RFC 020 accepted | The acceptance tests of RFC 019 and the fresh-image suite pass on the VM. **The first image fit to meet a router.** |
 | **0.3.4** | Screens | The operator's screens say what happens, before and after (RFC 022). | 0.3.3; RFC 022 accepted | The browser tests cover both languages and every state RFC 022 lists. **The first release fit for the usability test.** |
@@ -60,7 +61,7 @@ when it is handed back.
 
 | Order | Package | For | Content | Size | State |
 |---|---|---|---|---|---|
-| 1 | `013 / input-store` | 0.3.1 | The input store: every OpenWrt file a build reads, held by the project and addressed by its hash; builds that read it and nothing else; the lock's true record of where its packages came from; the source of those files in the store, in place of a written offer | L | In work: step 1 is on the trunk. The first publication of the store is the owner's and the architect's, between its steps 2a and 3 |
+| 1 | `013 / input-store` | 0.3.1 | The input store: the OpenWrt packages a build reads, held by the project and addressed by their hash; builds that read their packages from it and from nowhere else; the lock's true record of where its packages came from; the source of what the project passes on in the store, in place of a written offer | L | In work: step 1 is on the trunk. Step 2a is built again after the owner's decision of 2026-12-30. The first publication of the store is the owner's and the architect's, between its steps 2a and 3 |
 | 2 | `013 / ci-and-build-gates` | 0.3.1 | Dependency audits, pinned inputs and run-time limits in CI; a build that gives the same image on any host, and a check that looks inside the image; the traceability gate with three states; third-party notices | M | Written; held until package 1 is accepted |
 | 3 | `005 / baseline-25-12-7` | 0.3.1 | The lock moved to OpenWrt 25.12.7 and its store published with it; the relock verifies OpenWrt's signatures; the test VM built from the lock; the carried patch refreshed; the VM chain and the platform-dependent measurement rows run again | M | Written; held until packages 1 and 2 are accepted |
 | 4 | `018 / corrections` | 0.3.2 | The corrections of RFC 018 in the daemon and the model, the setup session first | L | To be written when RFC 018 is accepted |

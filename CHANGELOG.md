@@ -20,10 +20,15 @@ Towards 0.3.1, *Maintenance* (ROADMAP). No code has changed since 0.3.0.
   `rfcs/handoffs/`: `013 / input-store`, `013 / ci-and-build-gates` and `005 / baseline-25-12-7`.
 - OpenWrt's package feed moved under the lock of 0.3.0, and the lock can no longer be fetched
   from it. The owner decided the repair (2026-12-29): an input store of the project's own, which
-  returns a file given its SHA-256 and is the only thing a build reads (RFC 018 §1.9).
+  returns a file given its SHA-256 and is the only place a build reads a package from (RFC 018
+  §1.9).
 - The project makes no written offer of source. It holds the source of every OpenWrt file it
   distributes, in the input store beside the files, and a document says where each part is
   (owner, 2026-12-29; RFC 018 §1.9, ENK-BUILD-012 and ENK-BUILD-016).
+- The project passes on what its images are made of, and no more: the input store holds the
+  OpenWrt packages and exactly their source. OpenWrt's Image Builder and SDK are tools of the
+  build, read from OpenWrt under the lock's SHA-256 and kept in the store's offline place only
+  (owner, 2026-12-30; RFC 018 §1.9, ENK-BUILD-008, -013, -014, -015 and -016).
 
 ## 0.3.0 (2026-11-27)
 
