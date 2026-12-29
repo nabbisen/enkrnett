@@ -71,7 +71,10 @@ cat > "$T/bin/gh" <<'EOF'
 # Enough of `gh` for openwrt/store.sh publish: one repository, kept in $GH/state.json.
 # $GH/fail-after-uploads: that many uploads succeed, the next is refused. $GH/damage: the name of
 # an upload whose bytes are stored wrong. $GH/lose: the name of an upload that is not stored.
-# $GH/fail-listing: the list of releases cannot be read.
+# $GH/fail-listing: the list of releases cannot be read. The list is behind, as the host's is:
+# $GH/lag: so many reads of the list do not show a release created after it was written; a
+# release's "hidden" in the state: the same for one that is there; "listed_as_draft": the list
+# calls it a draft whatever it is.
 import json, os, shutil, sys
 GH = os.environ["GH"]
 args = sys.argv[1:]
@@ -83,6 +86,8 @@ def save():
 def new_id():
     state["next"] += 1
     return state["next"]
+def number(name):
+    return int(open(f"{GH}/{name}").read()) if os.path.exists(f"{GH}/{name}") else 0
 def pages(items):  # one array for each item, as gh does for one for each page
     print("".join(json.dumps([i]) for i in items) or "[]")
 def release(rid):
@@ -97,13 +102,22 @@ if args[:2] == ["api", "--paginate"]:
     elif path == ["releases"]:
         if os.path.exists(f"{GH}/fail-listing"):
             sys.exit("stand-in: HTTP 502")
-        pages(state["releases"])
+        shown = []
+        for r in state["releases"]:
+            if r.get("hidden", 0) > 0:
+                r["hidden"] -= 1
+                continue
+            shown.append(dict(r, draft=True) if r.get("listed_as_draft") else r)
+        save()
+        pages(shown)
     elif path[0] == "releases" and path[2:] == ["assets"]:
         pages(release(path[1])["assets"])
     else:
         sys.exit("stand-in: unknown query " + args[2])
 elif args[:2] == ["api", "-H"]:
     sys.stdout.buffer.write(open(f"{GH}/blob-{args[3].rsplit('/', 1)[1]}", "rb").read())
+elif args[0] == "api" and args[1].startswith("repos/") and args[2:] == ["--jq", ".draft"]:
+    print("true" if release(args[1].rsplit("/", 1)[1])["draft"] else "false")
 elif args[:3] == ["api", "--method", "DELETE"]:
     r, a = asset(args[3].rsplit("/", 1)[1])
     r["assets"].remove(a)
@@ -115,13 +129,19 @@ elif args[:3] == ["api", "--method", "PATCH"]:
     state["tags"].append(r["tag_name"])
     save()
     print("{}")
-elif args[:2] == ["release", "create"]:
-    assert "--draft" in args and "--latest=false" in args, args
-    state["releases"].append({"id": new_id(), "tag_name": args[2], "draft": True, "assets": []})
+elif args[:3] == ["api", "--method", "POST"] and args[3].startswith("repos/"):
+    fields = dict(a.split("=", 1) for a in args[4:] if "=" in a)
+    assert fields["draft"] == "true" and fields["make_latest"] == "false", args
+    assert args[-2:] == ["--jq", ".id"], args
+    rid = new_id()
+    state["releases"].append({"id": rid, "tag_name": fields["tag_name"], "draft": True, "assets": [], "hidden": number("lag")})
     save()
-elif args[:2] == ["release", "upload"]:
-    r = next(r for r in state["releases"] if r["tag_name"] == args[2])
-    name = os.path.basename(args[3])
+    print(rid)
+elif args[:3] == ["api", "--method", "POST"]:
+    url, name = args[3].split("?name=")
+    assert url.startswith("https://uploads.github.com/repos/owner/store/releases/") and url.endswith("/assets"), args
+    r = release(url.split("/")[-2])
+    source = args[args.index("--input") + 1]
     limit = f"{GH}/fail-after-uploads"
     if os.path.exists(limit):
         left = int(open(limit).read())
@@ -133,7 +153,7 @@ elif args[:2] == ["release", "upload"]:
     aid = new_id()
     if os.path.exists(f"{GH}/lose") and open(f"{GH}/lose").read() == name:
         sys.exit(0)  # reported as uploaded, and not there
-    shutil.copy(args[3], f"{GH}/blob-{aid}")
+    shutil.copy(source, f"{GH}/blob-{aid}")
     if os.path.exists(f"{GH}/damage") and open(f"{GH}/damage").read() == name:
         open(f"{GH}/blob-{aid}", "a").write("x")
     r["assets"].append({"id": aid, "name": name, "state": "uploaded"})
@@ -148,8 +168,8 @@ export GH="$T/gh"
 
 empty_repository() { rm -rf "$GH"; mkdir -p "$GH"; : > "$GH/log"; }
 publish() { : > "$GH/log"; run env PATH="$T/bin:$PATH" "$REPO/openwrt/store.sh" publish "$T/store" owner/store 9.9.9-1 "$@"; }
-changes() { grep -cE '^(release (create|upload)|api --method)' "$GH/log" || true; }
-uploads() { sed -n 's/^release upload [^ ]* [^ ]*\/\([^ /]*\) .*/\1/p' "$GH/log" | tr '\n' ' '; }
+changes() { grep -c '^api --method' "$GH/log" || true; }
+uploads() { sed -n 's/^api --method POST https:\/\/uploads[^?]*?name=\([^ ]*\) .*/\1/p' "$GH/log" | tr '\n' ' '; }
 # of STATEMENT: a value out of the stand-in's one release
 of() { python3 -c "import json,sys; r=json.load(open('$GH/state.json'))['releases'][0]; print($1)"; }
 asset_id() { of "next(a['id'] for a in r['assets'] if a['name']=='$1')"; }
@@ -165,7 +185,7 @@ publish
 expect "a whole run succeeds" test "$rc" -eq 0
 expect "it prints the address for the lock" says "https://github.com/owner/store/releases/download/9.9.9-1"
 expect "the files go first, then the index, then the offer" test "$(uploads)" = "${first}INDEX.tsv SOURCE-OFFER.md "
-expect "every upload is followed by a pause of a second" test "$(grep -A1 '^release upload' "$GH/log" | grep -c '^sleep 1$')" -eq 5
+expect "every upload is followed by a pause of a second" test "$(grep -A1 '^api --method POST https://uploads' "$GH/log" | grep -c '^sleep 1$')" -eq 5
 expect "the release is published" test "$(of "r['draft']")" = False
 expect "it holds five assets" test "$(of "len(r['assets'])")" -eq 5
 expect "every asset is read back before the release is published" test "$(sed -n '/--method PATCH/q; /^api -H/p' "$GH/log" | wc -l)" -eq 5
@@ -217,6 +237,36 @@ echo damaged >> "$T/store/$ONE"
 publish
 expect "a store directory that fails the check is not published" test "$rc" -ne 0 -a ! -s "$GH/log"
 mv "$T/one.aside" "$T/store/$ONE"
+
+# ----- the list of releases is behind ----------------------------------------------------------
+empty_repository
+echo 3 > "$GH/lag"
+publish
+expect "a draft the list shows late is found" test "$rc" -eq 0 -a "$(of "r['draft']")" = False
+
+empty_repository
+printf '{"tags": [], "releases": [{"id": 2, "tag_name": "9.9.9-1", "draft": true, "assets": [], "hidden": 1}], "next": 2}' > "$GH/state.json"
+publish
+expect "an earlier draft not yet listed when the run began stops it" test "$rc" -ne 0
+expect "the run says that there are two" says "more than one release 9.9.9-1"
+expect "nothing is uploaded or published" test -z "$(uploads)" -a "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
+
+# The list is read at the start of a run, after the creation, and before the publication.
+empty_repository
+printf '{"tags": [], "releases": [{"id": 2, "tag_name": "9.9.9-1", "draft": true, "assets": [], "hidden": 2}], "next": 2}' > "$GH/state.json"
+publish
+expect "another draft that is listed only after the uploads stops the publication" test "$rc" -ne 0 -a "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
+
+empty_repository
+echo 1000 > "$GH/lag"
+publish
+expect "a draft the list never shows stops the run" test "$rc" -ne 0 -a -z "$(uploads)"
+expect "and says that --resume goes on" says "--resume"
+
+empty_repository
+printf '{"tags": [], "releases": [{"id": 2, "tag_name": "9.9.9-1", "draft": false, "assets": [], "listed_as_draft": true}], "next": 2}' > "$GH/state.json"
+publish --resume
+expect "a published release the list still calls a draft is not touched" test "$rc" -ne 0 -a "$(changes)" -eq 0
 
 # ----- stopped and continued -------------------------------------------------------------------
 empty_repository

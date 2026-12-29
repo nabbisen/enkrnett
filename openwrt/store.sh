@@ -189,10 +189,39 @@ cmd_index() {
 # minute.
 UPLOAD_SPACING=1
 
+# The host's list of releases is seconds behind: a draft just created may not be in it yet, and
+# neither may one that another run has just created. A release read by its id is current. So the
+# id of a new draft comes from its creation, and the list is read, this often at most and a second
+# apart, until it shows that draft.
+LIST_READS=30
+
 # releases_of -> "id<TAB>true|false (draft)" for every release named $TAG, drafts included.
 releases_of() {
   gh api --paginate "repos/$REPOSITORY/releases?per_page=100" | json_pages "
 if item['tag_name'] == sys.argv[1]: print(item['id'], 'true' if item['draft'] else 'false', sep='\t')" "$TAG"
+}
+
+# create_draft -> the id of a new draft named $TAG
+create_draft() {
+  gh api --method POST "repos/$REPOSITORY/releases" -f "tag_name=$TAG" -f "name=$TAG" \
+    -f "body=Input store of Enkrnett: the files of a lock, each named by its SHA-256. INDEX.tsv lists them; SOURCE-OFFER.md is the offer of source." \
+    -F draft=true -f make_latest=false --jq .id
+}
+
+# require_only_release ID: returns once the list shows release ID, and only if no other release
+# is named $TAG then. An older one is listed by the time this one is.
+require_only_release() {
+  local id=$1 read found
+  for ((read = 1; read <= LIST_READS; read++)); do
+    found=$(releases_of) || stop_publishing "cannot read the releases"
+    if grep -q "^$id"$'\t' <<< "$found"; then
+      [ "$(grep -c . <<< "$found")" -eq 1 ] && return 0
+      echo "publish: $REPOSITORY has more than one release $TAG; $id is the one of this run. Nothing is published, a person has to look" >&2
+      exit 1
+    fi
+    [ "$read" -eq "$LIST_READS" ] || sleep 1
+  done
+  stop_publishing "the host does not list the draft $id"
 }
 
 # assets_of RELEASE-ID -> "asset id<TAB>state<TAB>name"
@@ -238,9 +267,14 @@ stop_publishing() {
   exit 1
 }
 
+# upload FILE: an asset of release $RELEASE, named as the file is. By the release's id: an upload
+# by tag name would look the release up, and could find another one.
 upload() {
-  echo "uploading $(basename "$1")"
-  gh release upload "$TAG" "$1" -R "$REPOSITORY" || stop_publishing "the upload of $(basename "$1") failed"
+  local name
+  name=$(basename "$1")
+  echo "uploading $name"
+  gh api --method POST "https://uploads.github.com/repos/$REPOSITORY/releases/$RELEASE/assets?name=$name" \
+    -H "Content-Type: application/octet-stream" --input "$1" > /dev/null || stop_publishing "the upload of $name failed"
   sleep "$UPLOAD_SPACING"
 }
 
@@ -279,14 +313,16 @@ cmd_publish() {
   fi
   if [ -z "$found" ]; then
     [ "$resume" != --resume ] || { echo "publish: there is no draft $TAG to go on in; nothing done" >&2; exit 1; }
-    gh release create "$TAG" -R "$REPOSITORY" --draft --latest=false --title "$TAG" \
-      --notes "Input store of Enkrnett: the files of a lock, each named by its SHA-256. INDEX.tsv lists them; SOURCE-OFFER.md is the offer of source." \
-      || { echo "publish: the draft could not be created" >&2; exit 1; }
-    found=$(releases_of) || stop_publishing "cannot read the releases"
+    id=$(create_draft) || { echo "publish: the draft could not be created" >&2; exit 1; }
+    require_only_release "$id"
+  else
+    [ "$(grep -c . <<< "$found")" -eq 1 ] || { echo "publish: not exactly one draft $TAG in $REPOSITORY; a person has to look" >&2; exit 1; }
+    IFS=$'\t' read -r id draft <<< "$found"
   fi
-  [ "$(grep -c . <<< "$found")" -eq 1 ] || { echo "publish: not exactly one draft $TAG in $REPOSITORY; a person has to look" >&2; exit 1; }
-  IFS=$'\t' read -r id draft <<< "$found"
+  # The list is behind: the release itself says whether it is still a draft.
+  draft=$(gh api "repos/$REPOSITORY/releases/$id" --jq .draft) || stop_publishing "cannot read the release"
   [ "$draft" = true ] || { echo "publish: release $TAG is not a draft; it is not touched" >&2; exit 1; }
+  RELEASE=$id
 
   # What the draft holds already. An asset nobody knows stops the run before anything is removed.
   assets=$(assets_of "$id") || stop_publishing "cannot read the assets of the draft"
@@ -334,6 +370,7 @@ cmd_publish() {
     [ "$got" = "$sha" ] || stop_publishing "wrong bytes in the draft: $name"
   done <<< "$assets"
 
+  require_only_release "$id"
   gh api --method PATCH "repos/$REPOSITORY/releases/$id" -F draft=false -f make_latest=false > /dev/null \
     || stop_publishing "the release could not be published"
   echo "published: $(grep -c . <<< "$files") files of the lock, INDEX.tsv and SOURCE-OFFER.md"
