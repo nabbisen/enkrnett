@@ -28,7 +28,8 @@ sha_of() { local s; s=$(sha256sum < "$1"); echo "${s%% *}"; }
 # ----- the stand-in for OpenWrt's repository ---------------------------------------------------
 mkdir -p "$T/upstream/src" "$T/files" "$T/bin" "$T/web/targets/t/a" "$T/make/kernel-1.0" "$T/make/one-1.0"
 printf 'a kernel\n' > "$T/make/kernel-1.0/README"
-printf 'You may pass this on,\n' > "$T/make/one-1.0/LICENCE"
+# A real notice says "offer" and speaks of years: the rules about words are ours and not a notice's.
+printf 'You may offer this on for years,\n' > "$T/make/one-1.0/LICENCE"
 printf 'with this notice.\n' > "$T/make/one-1.0/NOTICE"
 tar -C "$T/make" -cJf "$T/upstream/src/kernel.tar.xz" kernel-1.0
 tar -C "$T/make" -cJf "$T/upstream/src/one.tar.xz" one-1.0
@@ -173,43 +174,75 @@ expect "  before anything is fetched" test ! -e "$T/cache/source/release/openwrt
 tool
 cp "$RECORD" "$T/record.json"
 document() { run python3 "$REPO/openwrt/source_document.py" "$@"; }
-# no_promise: nothing of a written offer is in the document.
-no_promise() { ! grep -qiE '\boffer|on request|years?\b|physical|medium|shipping|shipment|LICENSES/' <<< "$out"; }
+# our_words: the document without the text of the printed notices, which are not ours.
+our_words() {
+  awk 'fence != "" { if ($0 == fence) fence = ""; next }
+       /^## / { notices = ($0 == "## Packages that state no licence") }
+       notices && /^```+$/ { fence = $0; next }
+       { print }' <<< "$out"
+}
+# Rule 3: nothing of a written offer in our words. `LICENSES/` by itself is the sentence about an
+# SDK's directory; a notice's file, whose path runs through a directory of that name, is not it.
+no_promise() { ! grep -qiE '\boffer|on request|years?\b|physical|medium|shipping|shipment|`LICENSES/`' <<< "$(our_words)"; }
+# Rule 4, as far as it can be told without a network: the store's address is never written alone,
+# and no address of a host we name lacks its scheme.
+whole_addresses() {
+  local words
+  words=$(our_words)
+  words=${words//"$STORE_ADDRESS/"/}
+  [[ "$words" != *"$STORE_ADDRESS"* ]] && ! grep -qE 'github\.com|openwrt\.org' <<< "$(sed -E 's#https://[^ )`|]+##g' <<< "$words")"
+}
+# one_release store|release: rule 7. "Release" by itself is the document's own release, and every
+# other is called by its name. After the ways these documents may speak of a release, none is left.
+one_release() {
+  local words
+  words=$(our_words | sed -E 's#https://[^ )`|]+##g' | tr '\n' ' ')
+  words=$(sed -E 's/this release//gI; s/that release of the store//gI; s/release `[^`]*` of (the store|the Enkrnett input store)//gI' <<< "$words")
+  [ "$1" != store ] || words=$(sed -E "s/the release([^a-z'])/\1/gI" <<< "$words")
+  ! grep -qiE '\brelease\b' <<< "$words"
+}
 
 document store "$ROOT/openwrt/lock" 9.9.9-1
 printf '%s\n' "$out" > "$T/store.md"
 expect "the store's document is made" test "$rc" -eq 0
 expect "it names its release" says 'This is release `9.9.9-1` of the Enkrnett input store.'
 expect "it names both trees with their hashes" says "commit \`$BOUND\` | \`openwrt-$BOUND.tar\` | \`$(record "r['trees'][1]['sha256']")\`"
-expect "it gives the trees their names" says "| **The release's tree:** OpenWrt's source tree at the revision of OpenWrt"
-expect "  the feed's as well" says "| **The feed's tree:** OpenWrt's source tree at the revision that bounds the feed's packages, commit \`$BOUND\`"
-expect "  and uses them where it says how exact it is" says "\`. The release's tree is that revision."
-expect "  and for the Image Builders" says "is the release's tree, and the archives that OpenWrt's build fetches"
+expect "it names the trees after what they are" says "| **The tree of OpenWrt 9.9.9:** OpenWrt's source tree at the revision of OpenWrt 9.9.9,"
+expect "  the feed's as well" says "| **The tree of the feed:** OpenWrt's source tree at the revision that bounds the feed's packages, commit \`$BOUND\`"
+expect "  and uses the names where it says how exact it is" says "\`. The tree of OpenWrt 9.9.9 is that revision."
+expect "  and for the Image Builders" says "is the tree of OpenWrt 9.9.9, and the archives that OpenWrt's build fetches"
 # Not every recipe of a tree has its archive in the release: only what is said of the table's packages.
-expect "it speaks of recipes for the packages of its table" says "A tree holds the recipe of each package of the table below"
+expect "it speaks of recipes for the packages of its table" says "Each tree holds the recipe of each package of the table below"
 expect "  and of an archive only where a package is built from one" says "Where a package is built from an archive of original source"
 expect "no tree is called the first" silent_on 'first tree'
 expect "  or the second" silent_on 'second tree'
 expect "it names a target's records" says "OpenWrt's record of its build for t/a: the configuration"
-expect "it says how exact it is" says "A recipe that was changed without a change of its"
-expect "a package of the feed is a row" says '| onetool | `1.0~abcdef01-r1` | `feeds/base/libs/one` | MIT | The feed'"'"'s tree, or an earlier revision |'
-expect "one of a target's directory is of the release's revision" says '| kmod-x | `1` | `feeds/base/kernel/linux` | GPL-2.0-only | The release'"'"'s tree |'
+expect "it says how exact it is" says "$(printf 'A recipe that was changed\nwithout a change of its version would not have been noticed.')"
+expect "a package of the feed is a row" says '| onetool | `1.0~abcdef01-r1` | `feeds/base/libs/one` | MIT | The tree of the feed, or an earlier revision |'
+expect "one of a target's directory is of the point release's tree" says '| kmod-x | `1` | `feeds/base/kernel/linux` | GPL-2.0-only | The tree of OpenWrt 9.9.9 |'
 expect "a package without a licence says so" says '| libone2 | `1.0~abcdef01-r1` | `feeds/base/libs/one` | Not stated: see below |'
-expect "its notice is printed in full" says "$(printf 'You may pass this on,\nwith this notice.\n```')"
+expect "its notice is printed in full" says "$(printf 'You may offer this on for years,\nwith this notice.\n```')"
 expect "with the archive it was read from" says "From \`one-1.0/LICENCE\` and \`one-1.0/NOTICE\` in \`one.tar.xz\` (SHA-256 \`$ONE_SRC\`):"
 expect "it names every archive of the lock" says "| \`sdk.tar.zst\` | \`$(h sdk.tar.zst)\` | SDK, t/a |"
 expect "it names where to tell of a fault" says "https://github.com/nabbisen/enkrnett/issues"
-expect "it promises nothing" no_promise
+expect "it promises nothing, whatever a notice says" no_promise
+expect "its addresses are whole" whole_addresses
+expect "\"release\" alone is the store's release" one_release store
 
 document release "$ROOT/openwrt/lock" 1.2.3 dev
 expect "a release's document is made" test "$rc" -eq 0
-expect "it names the store's release and address" says "Release \`9.9.9-1\` of the Enkrnett input store: $STORE_ADDRESS."
+expect "it names the store's release and its document's address" says "Release \`9.9.9-1\` of the Enkrnett input store. Its document names every file of the source, each under its SHA-256, beside the files the images were built from: $STORE_ADDRESS/SOURCE.md |"
+expect "it names the point release's tree with its file's address" says "commit \`$RELEASE\` | In that release of the store: $STORE_ADDRESS/$(record "r['trees'][0]['sha256']") |"
+expect "  and the feed's" says "commit \`$BOUND\` | In that release of the store: $STORE_ADDRESS/$(record "r['trees'][1]['sha256']") |"
+expect "it says where a file of the store is" says "A file of the store is at $STORE_ADDRESS/ followed by its SHA-256"
 expect "it lists the released images' packages" says '| onetool |'
 expect "and no others" silent_on '| onemore |'
 expect "it says that nothing of OpenWrt's is changed" says "Enkrnett changes none of OpenWrt's files."
 expect "its comparison is the store release's" says 'When release `9.9.9-1` of the store was made'
 expect "it has the parts on patches and on Enkrnett" says "- Source: \`https://github.com/nabbisen/enkrnett\`, tag \`1.2.3\`; licence Apache-2.0"
 expect "it promises nothing either" no_promise
+expect "its addresses are whole" whole_addresses
+expect "\"release\" alone is Enkrnett's release" one_release release
 common() { sed -n '/^## Every package$/,/^## /p' "$1" | grep -v '^| onemore |' | sed '$d'; }
 printf '%s\n' "$out" > "$T/release.md"
 expect "one function makes the table of both" test "$(common "$T/store.md")" = "$(common "$T/release.md")"
@@ -247,6 +280,31 @@ sed -i "s|\"store\": \"$STORE_ADDRESS\", ||" "$ROOT/openwrt/lock/inputs.json"
 document release "$ROOT/openwrt/lock" 1.2.3 dev
 expect "a release's document of a lock that names no store is refused" test "$rc" -ne 0
 expect "  and says why" says "names no store"
+
+# ----- the documents of this repository's lock -------------------------------------------------
+# The fixtures have no notice with the words of a real one. Every package lock goes into both
+# documents: only the test VM's holds packages that state no licence.
+cp -r "$REPO/openwrt/lock" "$T/real"
+python3 - "$T/real/inputs.json" "$STORE_ADDRESS" <<'EOF'
+import json, sys
+path, address = sys.argv[1:]
+inputs = json.load(open(path))
+inputs["openwrt"]["store"] = address
+json.dump(inputs, open(path, "w"))
+EOF
+profiles=$(cd "$T/real/packages" && for f in *.json; do echo "${f%.json}"; done)
+document store "$T/real" 9.9.9-1
+expect "the store's document of this repository's lock is made" test "$rc" -eq 0
+expect "  with its real notices" says "offer to sell"
+expect "  its words promise nothing" no_promise
+expect "  its addresses are whole" whole_addresses
+expect "  \"release\" alone is the store's release" one_release store
+# shellcheck disable=SC2086  # one argument for each profile
+document release "$T/real" 1.2.3 $profiles
+expect "the release's document of this repository's lock is made" test "$rc" -eq 0
+expect "  its words promise nothing" no_promise
+expect "  its addresses are whole" whole_addresses
+expect "  \"release\" alone is Enkrnett's release" one_release release
 
 echo
 if [ "$failures" -eq 0 ]; then echo "source: every check passed"; else echo "source: $failures checks FAILED"; exit 1; fi

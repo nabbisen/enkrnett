@@ -17,8 +17,7 @@ import sys
 
 PROJECT = "https://github.com/nabbisen/enkrnett"
 NOT_STATED = "Not stated: see below"
-AT_RELEASE = "The release's tree"
-FROM_FEED = "The feed's tree, or an earlier revision"
+FROM_FEED = "The tree of the feed, or an earlier revision"
 
 
 def refuse(message):
@@ -73,11 +72,12 @@ class Lock:
 
     def packages(self):
         """(name, version, recipe directory, licence or None, built at), sorted, each once."""
+        at_release = f"The tree of OpenWrt {self.inputs['release']}"
         rows = set()
         for lock in self.locks:
             for package in lock["packages"] + lock["from_image_builder"]:
                 # A package inside an Image Builder has no path: it came with the archive.
-                built = FROM_FEED if package.get("path", "").startswith("packages/") else AT_RELEASE
+                built = FROM_FEED if package.get("path", "").startswith("packages/") else at_release
                 rows.add((package["name"], package["version"], package["origin"], package["license"], built))
         return sorted(rows, key=lambda r: (r[0], r[1], r[2], r[3] or "", r[4]))
 
@@ -104,18 +104,29 @@ def table(head, rows):
     return ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)] + ["| " + " | ".join(r) + " |" for r in rows]
 
 
+def tree_names(lock):
+    """What each of the two trees is, as both documents call them, in the order of lock.trees."""
+    release, (released, feed) = lock.inputs["release"], lock.trees
+    return (
+        f"**The tree of OpenWrt {release}:** OpenWrt's source tree at the revision of OpenWrt {release}, "
+        f"commit `{released['commit']}`",
+        "**The tree of the feed:** OpenWrt's source tree at the revision that bounds the feed's packages, "
+        f"commit `{feed['commit']}`",
+    )
+
+
 def how_exact(lock, when):
     return [
         "## How exact this is",
         "",
         "OpenWrt records the revision that built the Image Builders, the SDKs and the packages of the",
-        f"targets: `{lock.target_revision}`. The release's tree is that revision.",
+        f"targets: `{lock.target_revision}`. The tree of OpenWrt {lock.inputs['release']} is that revision.",
         "",
         "OpenWrt records no revision for a package of the feed. Each was built at the revision of the",
-        f"feed's tree, or at an earlier one of the branch `{lock.branch}`. When {when} was made, the",
-        "version that each recipe states in the feed's tree was compared with the version of the package",
-        "here, and they were equal for every package. A recipe that was changed without a change of its",
-        "version would not have been noticed.",
+        f"tree of the feed, or at an earlier one of the branch `{lock.branch}`. When {when} was made,",
+        "the version of each package of the feed was compared with the version that its recipe states in",
+        "the tree of the feed, and the two were equal for every package. A recipe that was changed",
+        "without a change of its version would not have been noticed.",
     ]
 
 
@@ -166,14 +177,13 @@ IF_WRONG = [
 def store_document(lock_dir, tag):
     lock = Lock(lock_dir)
     release, series = lock.inputs["release"], lock.inputs["baseline"]
-    released, feed = lock.trees
     out = [
         "# The source of the files in this release",
         "",
         f"This is release `{tag}` of the Enkrnett input store. It holds files of OpenWrt's {series}",
-        f"series, unchanged: the Image Builders and SDKs of OpenWrt {release}, packages of that release's",
-        f"targets, and packages of the series' feed as OpenWrt served them on {lock.read_on} (UTC). It holds",
-        "their source as well. This document says where each part of that source is.",
+        f"series, unchanged: the Image Builders and SDKs of OpenWrt {release}, packages of its targets,",
+        f"and packages of the series' feed as OpenWrt served them on {lock.read_on} (UTC). It holds their",
+        "source as well. This document says where each part of that source is.",
         "",
         f"Enkrnett ({PROJECT}) built none of OpenWrt's files and changed",
         "none. The two archives of OpenWrt's source tree were made from OpenWrt's repository, in the way",
@@ -186,20 +196,7 @@ def store_document(lock_dir, tag):
         "lists each one with its size and its file name.",
         "",
     ]
-    rows = [
-        (
-            f"**The release's tree:** OpenWrt's source tree at the revision of OpenWrt {release}, "
-            f"commit `{released['commit']}`",
-            f"`{released['file']}`",
-            f"`{released['sha256']}`",
-        ),
-        (
-            "**The feed's tree:** OpenWrt's source tree at the revision that bounds the feed's packages, "
-            f"commit `{feed['commit']}`",
-            f"`{feed['file']}`",
-            f"`{feed['sha256']}`",
-        ),
-    ]
+    rows = [(what, f"`{tree['file']}`", f"`{tree['sha256']}`") for what, tree in zip(tree_names(lock), lock.trees)]
     for target, records in sorted(lock.record["targets"].items()):
         by_name = {r["file"]: r["sha256"] for r in records}
         for name, what in (
@@ -211,8 +208,8 @@ def store_document(lock_dir, tag):
     out += table(("What", "File name", "SHA-256"), rows)
     out += [
         "",
-        "A tree holds the recipe of each package of the table below, in the directory the table names,",
-        "with `feeds/base/` read as `package/`. Beside a recipe lie the patches OpenWrt applies.",
+        "Each tree holds the recipe of each package of the table below, in the directory the table",
+        "names, with `feeds/base/` read as `package/`. Beside a recipe lie the patches OpenWrt applies.",
         "",
         "Where a package is built from an archive of original source, its recipe names that archive by",
         "its SHA-256 (`PKG_HASH` or `PKG_MIRROR_HASH`), and the archive is in this release under that",
@@ -240,8 +237,8 @@ def store_document(lock_dir, tag):
             "## The Image Builders and SDKs",
             "",
             f"Each is OpenWrt's own build output for its target at revision `{lock.target_revision}`. Its source",
-            "is the release's tree, and the archives that OpenWrt's build fetches for that tree under the",
-            "target's configuration. All of them are in this release.",
+            f"is the tree of OpenWrt {release}, and the archives that OpenWrt's build fetches for that tree",
+            "under the target's configuration. All of them are in this release.",
             "",
         ]
         out += table(("File name", "SHA-256", "What it is"), archives) + [""]
@@ -279,13 +276,17 @@ def release_document(lock_dir, version, profiles):
             ("Enkrnett", f"{PROJECT}, tag `{version}`. Licence: Apache-2.0 (`LICENSE`, `NOTICE`)"),
             (
                 "The OpenWrt files",
-                f"Release `{tag}` of the Enkrnett input store: {address}. Its `SOURCE.md` names every file of the "
-                "source, each under its SHA-256, beside the files the images were built from",
+                f"Release `{tag}` of the Enkrnett input store. Its document names every file of the source, each "
+                f"under its SHA-256, beside the files the images were built from: {address}/SOURCE.md",
+            ),
+            *(
+                (what, f"In that release of the store: {address}/{tree['sha256']}")
+                for what, tree in zip(tree_names(lock), lock.trees)
             ),
             (
                 "The record",
                 "`lock/` of this release names every file the images were built from, and `lock/source.json` every "
-                "file of their source, by SHA-256",
+                f"file of their source, by SHA-256. A file of the store is at {address}/ followed by its SHA-256",
             ),
         ],
     )
