@@ -36,10 +36,14 @@ KERNEL=$(sha_of "$T/upstream/src/kernel.tar.xz"); ONE_SRC=$(sha_of "$T/upstream/
 # The targets of OpenWrt's build system that the tool calls.
 printf '%s\n' 'defconfig: ;' \
   'prepare-tmpinfo: ; mkdir -p tmp && cp meta tmp/.packageinfo' \
-  'download: ; mkdir -p dl && cp src/kernel.tar.xz dl/' \
+  'download: ; $(MAKE) tools/download; $(MAKE) toolchain/download; $(MAKE) package/download; $(MAKE) target/download' \
+  'tools/download: ; test ! -e $(MARKS)/broken && mkdir -p dl && cp src/kernel.tar.xz dl/' \
+  'toolchain/download package/download: ; if [ -e $(MARKS)/once ]; then rm $(MARKS)/once; exit 1; fi' \
+  'target/download: ;' \
   'tools/flock/compile tools/zstd/compile: ;' \
   'package/%/download: ; mkdir -p dl && cp src/$(notdir $*).tar.xz dl/' \
-  '.PHONY: defconfig prepare-tmpinfo download' > "$T/upstream/Makefile"
+  '.PHONY: defconfig prepare-tmpinfo download tools/download toolchain/download package/download target/download' \
+  "MARKS := $T" > "$T/upstream/Makefile"
 u() { git -C "$T/upstream" "$@"; }
 u init -q -b openwrt-9.9
 printf 'LINUX_KERNEL_HASH := %s\n' "$KERNEL" > "$T/upstream/hashes.mk"
@@ -142,6 +146,13 @@ stops() {
   expect "  and says why" says "$2"
   lock
 }
+touch "$T/once"
+tool
+expect "a download that fails once is made again" test "$rc" -eq 0 -a ! -e "$T/once"
+# The first of OpenWrt's four download steps: `make download`, there as here, passes over its failure.
+touch "$T/broken"
+stops "a download that keeps failing stops the tool" "make failed"
+rm "$T/broken"
 sed -i '/"onetool"/s/1.0~abcdef01-r1/2.0-r1/' "$ROOT/openwrt/lock/packages/dev.json"
 stops "another version in the bound's tree stops the tool" "onetool"
 sed -i "s/$BOUND/$UNNAMED/" "$ROOT"/openwrt/lock/packages/*.json

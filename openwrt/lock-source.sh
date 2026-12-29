@@ -15,7 +15,8 @@
 # It works in openwrt/.cache/source. The repository it fetches into is kept there; the trees and
 # the downloads are made anew in every run, so that every archive is fetched, and checked against
 # its recipe, by the run that records it. OpenWrt's build needs what its prerequisite check asks
-# for; `flock` and `zstd` are the only programs it compiles here.
+# for; it compiles a few programs of the host here (`flock`, `zstd` and what those need), nothing
+# for a target.
 #
 #   ENKRNETT_OPENWRT_REPOSITORY   another address of OpenWrt's repository; the record names it
 set -euo pipefail
@@ -122,6 +123,15 @@ configure() {
   cp "$WORK/records/$(target_dir "$2")/config.buildinfo" "$1/.config"
   run "$(basename "$(dirname "$1")")-$(target_dir "$2").log" "$1" defconfig
 }
+# download LOG TREE TARGET: makes a download target, three times before it gives up: a mirror that
+# fails for a moment does not end a run of hours, and what has arrived is kept.
+download() {
+  local attempt
+  for attempt in 1 2; do
+    ! openwrt_make "$2" "$3" -j8 V=s >> "$WORK/log/$1" 2>&1 || return 0
+  done
+  run "$1" "$2" "$3" -j8 V=s
+}
 
 # The versions first: they cost a scan, the downloads an hour.
 echo "## the feed's packages against the recipes of $BOUND"
@@ -132,7 +142,13 @@ echo "  $(wc -l < "$WORK/versions.tsv") packages, each with the locked version"
 echo "## the source archives of the point release"
 for target in $targets; do
   configure "$RELEASE_TREE" "$target"
-  run "release-$(target_dir "$target").log" "$RELEASE_TREE" download -j8 V=s
+  log="release-$(target_dir "$target").log"
+  download "$log" "$RELEASE_TREE" download
+  # `make download` ends with the status of the last of its four steps alone, so a fetch that failed
+  # in another goes unseen. Each step again, by itself: it fetches only what is still missing.
+  for step in tools toolchain package target; do
+    download "$log" "$RELEASE_TREE" "$step/download"
+  done
   echo "  $target: $(find "$RELEASE_TREE/dl" -mindepth 1 | wc -l) files so far"
 done
 
@@ -144,7 +160,7 @@ for target in $targets; do
   configure "$BOUND_TREE" "$target"
   run "bound-$(target_dir "$target").log" "$BOUND_TREE" tools/flock/compile tools/zstd/compile -j8
   for recipe in $recipes; do
-    run "bound-$(target_dir "$target").log" "$BOUND_TREE" "package/$recipe/download" V=s
+    download "bound-$(target_dir "$target").log" "$BOUND_TREE" "package/$recipe/download"
   done
   echo "  $target: $(find "$BOUND_TREE/dl" -mindepth 1 | wc -l) files so far"
 done
