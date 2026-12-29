@@ -1,8 +1,9 @@
 #!/bin/bash
 # The input store (RFC 018 §1.9): given a SHA-256, it returns the bytes that have it. A store is
 # a directory or an https:// address; in both, the file with SHA-256 H is at <store>/H, H in
-# lower case. "The lock" is every archive of openwrt/lock/inputs.json and every package of
-# openwrt/lock/packages/*.json.
+# lower case. "The files of the lock" are every archive of openwrt/lock/inputs.json, every
+# package of openwrt/lock/packages/*.json, and every source file openwrt/lock/source.json names
+# (ENK-BUILD-016; openwrt/lock-source.sh writes it).
 #
 #   openwrt/store.sh add STORE-DIR FILE...   copies each file to STORE-DIR/<its SHA-256>. A file
 #                                            already there with the same bytes is left alone; one
@@ -13,14 +14,20 @@
 #   openwrt/store.sh index STORE-DIR         one line for every hash of the lock and every place
 #                                            it was read from: hash, size, file name, place,
 #                                            separated by tabs, sorted by hash and then place.
+#                                            The place of a source tree, and of a source archive
+#                                            (one line for each tree that names it), is OpenWrt's
+#                                            repository and the commit.
 #   openwrt/store.sh publish STORE-DIR REPOSITORY TAG [--resume]
 #                                            puts the lock's files into release TAG of a GitHub
 #                                            repository (OWNER/NAME), with gh: a draft first, every
 #                                            asset named by its hash, then INDEX.tsv and
-#                                            SOURCE-OFFER.md; published, not as latest, only after
+#                                            SOURCE.md; published, not as latest, only after
 #                                            every asset of the draft was downloaded and checked.
 #                                            A published release is never touched. --resume goes on
 #                                            in a draft of that name that an earlier run left.
+#                                            Refuses, before anything is created, more than 998
+#                                            files or a file of 2 GiB or more: what one release
+#                                            of the host takes.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -48,20 +55,33 @@ def load(path):
 openwrt = load(inputs_path)["openwrt"]
 downloads = openwrt["downloads"].rstrip("/")
 entries = []
+record_path = os.path.join(root, "openwrt/lock/source.json")
+if not os.path.exists(record_path):
+    sys.exit(f"store: no {record_path}: the lock's source files are not recorded (openwrt/lock-source.sh)")
+record = load(record_path)
+for tree in record["trees"]:
+    entries.append((tree["sha256"], f"{record['repository']} {tree['commit']}", tree["file"]))
+for files in record["targets"].values():
+    for file in files:
+        entries.append((file["sha256"], file["read_from"], file["file"]))
+for archive in record["archives"]:
+    for commit in archive["trees"]:
+        entries.append((archive["sha256"], f"{record['repository']} {commit}", archive["file"]))
 for target in openwrt["targets"].values():
     for kind in ("sdk", "image_builder"):
-        entries.append((target[kind]["sha256"], target[kind]["url"]))
+        entries.append((target[kind]["sha256"], target[kind]["url"], target[kind]["url"].rsplit("/", 1)[-1]))
 package_locks = sorted(glob.glob(os.path.join(glob.escape(root), "openwrt/lock/packages/*.json")))
 if not package_locks:
     sys.exit("store: no package lock under openwrt/lock/packages/")
 for path in package_locks:
     for package in load(path)["packages"]:
-        entries.append((package["sha256"], f"{downloads}/{package['path']}"))
+        place = f"{downloads}/{package['path']}"
+        entries.append((package["sha256"], place, place.rsplit("/", 1)[-1]))
 
-for sha, place in sorted(set(entries)):
+for sha, place, name in sorted(set(entries)):
     if not re.fullmatch(r"[0-9a-f]{64}", sha):
         sys.exit(f"store: not a SHA-256 in lower case: {sha!r} ({place})")
-    print(sha, place.rsplit("/", 1)[-1], place, sep="\t")
+    print(sha, name, place, sep="\t")
 EOF
 }
 
@@ -189,6 +209,11 @@ cmd_index() {
 # minute.
 UPLOAD_SPACING=1
 
+# What one release of the host takes: 1000 assets, two of them INDEX.tsv and SOURCE.md, and each
+# under 2 GiB.
+RELEASE_FILES=998
+RELEASE_FILE_BYTES=2147483648
+
 # The host's list of releases is seconds behind: a draft just created may not be in it yet, and
 # neither may one that another run has just created. A release read by its id is current. So the
 # id of a new draft comes from its creation, and the list is read, this often at most and a second
@@ -204,7 +229,7 @@ if item['tag_name'] == sys.argv[1]: print(item['id'], 'true' if item['draft'] el
 # create_draft -> the id of a new draft named $TAG
 create_draft() {
   gh api --method POST "repos/$REPOSITORY/releases" -f "tag_name=$TAG" -f "name=$TAG" \
-    -f "body=Input store of Enkrnett: the files of a lock, each named by its SHA-256. INDEX.tsv lists them; SOURCE-OFFER.md is the offer of source." \
+    -f "body=Input store of Enkrnett: the files of a lock, each named by its SHA-256. INDEX.tsv lists them; SOURCE.md says where their source is." \
     -F draft=true -f make_latest=false --jq .id
 }
 
@@ -279,7 +304,7 @@ upload() {
 }
 
 cmd_publish() {
-  local dir=$1 resume=$4 address list files refs found id draft assets asset state name sha names got unknown kept=" "
+  local dir=$1 resume=$4 address list files count large refs found id draft assets asset state name sha names got unknown kept=" "
   REPOSITORY=$2
   TAG=$3
   [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "publish: a repository is OWNER/NAME: $REPOSITORY" >&2; exit 2; }
@@ -291,9 +316,14 @@ cmd_publish() {
   cmd_check "$dir" || { echo "publish: the store directory does not pass the check; nothing done" >&2; exit 1; }
   list=$(lock_entries) || exit 1
   files=$(one_per_hash <<< "$list")
+  count=$(grep -c . <<< "$files")
+  [ "$count" -le "$RELEASE_FILES" ] || { echo "publish: the lock names $count files and one release takes $RELEASE_FILES beside INDEX.tsv and SOURCE.md; nothing done" >&2; exit 1; }
   WORK=$(mktemp -d)
   cmd_index "$dir" > "$WORK/INDEX.tsv"
-  python3 "$ROOT/openwrt/source_offer.py" store "$ROOT/openwrt/lock" "$address" > "$WORK/SOURCE-OFFER.md"
+  large=$(awk -F'\t' -v limit="$RELEASE_FILE_BYTES" '$2 >= limit { print $3 }' "$WORK/INDEX.tsv" | LC_ALL=C sort -u)
+  [ -z "$large" ] || { echo "publish: a file of 2 GiB or more does not fit a release: $large; nothing done" >&2; exit 1; }
+  python3 "$ROOT/openwrt/source_document.py" store "$ROOT/openwrt/lock" "$TAG" > "$WORK/SOURCE.md" \
+    || { echo "publish: SOURCE.md cannot be made; nothing done" >&2; exit 1; }
 
   # A query that fails must not read as "there is none".
   found=$(releases_of) || { echo "publish: cannot read the releases of $REPOSITORY; nothing done" >&2; exit 1; }
@@ -330,7 +360,7 @@ cmd_publish() {
   while IFS=$'\t' read -r asset state name; do
     [ -n "$asset" ] || continue
     case "$name" in
-      INDEX.tsv | SOURCE-OFFER.md) ;;
+      INDEX.tsv | SOURCE.md) ;;
       *) grep -q "^$name"$'\t' <<< "$files" && [[ "$name" =~ ^[0-9a-f]{64}$ ]] || unknown+=" $name" ;;
     esac
   done <<< "$assets"
@@ -352,17 +382,17 @@ cmd_publish() {
     [[ "$kept" == *" $sha "* ]] || upload "$dir/$sha" < /dev/null
   done <<< "$files"
   upload "$WORK/INDEX.tsv"
-  upload "$WORK/SOURCE-OFFER.md"
+  upload "$WORK/SOURCE.md"
 
   echo "checking every asset of the draft"
   assets=$(assets_of "$id") || stop_publishing "cannot read the assets of the draft"
   local expected present
-  expected=$({ cut -f1 <<< "$files"; printf 'INDEX.tsv\nSOURCE-OFFER.md\n'; } | LC_ALL=C sort)
+  expected=$({ cut -f1 <<< "$files"; printf 'INDEX.tsv\nSOURCE.md\n'; } | LC_ALL=C sort)
   present=$(cut -f3 <<< "$assets" | LC_ALL=C sort)
   [ "$expected" = "$present" ] || stop_publishing "the draft does not hold exactly the files of the lock and the two named files"
   while IFS=$'\t' read -r asset state name; do
     case "$name" in
-      INDEX.tsv | SOURCE-OFFER.md) sha=$(sha256sum < "$WORK/$name"); sha=${sha%% *} ;;
+      INDEX.tsv | SOURCE.md) sha=$(sha256sum < "$WORK/$name"); sha=${sha%% *} ;;
       *) sha=$name ;;
     esac
     [ "$state" = uploaded ] || stop_publishing "$name is not complete ($state)"
@@ -373,7 +403,7 @@ cmd_publish() {
   require_only_release "$id"
   gh api --method PATCH "repos/$REPOSITORY/releases/$id" -F draft=false -f make_latest=false > /dev/null \
     || stop_publishing "the release could not be published"
-  echo "published: $(grep -c . <<< "$files") files of the lock, INDEX.tsv and SOURCE-OFFER.md"
+  echo "published: $count files of the lock, INDEX.tsv and SOURCE.md"
   echo "address for the lock: $address"
 }
 

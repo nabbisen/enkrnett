@@ -23,7 +23,7 @@ The integration tests start the daemon in-process on an ephemeral port against t
 and drive it over TCP; they take about two seconds.
 
 The build's own tools have tests of their own, one script each under `tests/build/`
-(`tests/build/store.sh`, `publish.sh`, `record.sh`); they need no network, and CI runs them with none.
+(`tests/build/store.sh`, `publish.sh`, `record.sh`, `source.sh`); they need no network, and CI runs them with none.
 
 ## Run the daemon against the mock platform
 
@@ -81,8 +81,9 @@ the real squashfs figure (without it the script estimates with xz and says so). 
 ```sh
 openwrt/build-image.sh elecom_wrc-1167gst2 --apk openwrt/out/enkrnett-0.2.0-r1.apk --twice   # the images of a profile, built twice and compared
 openwrt/build-image.sh buffalo_wcr-1166ds   --apk openwrt/out/enkrnett-0.2.0-r1.apk --twice
-openwrt/release-assemble.sh 0.2.0 [--sequence N --notes-url URL]   # openwrt/out/release/0.2.0: hashes, lock, report, source offer, index
+openwrt/release-assemble.sh 0.2.0 [--sequence N --notes-url URL]   # openwrt/out/release/0.2.0: hashes, lock, report, source.md, index
 openwrt/lock-packages.sh elecom_wrc-1167gst2 --apk openwrt/out/enkrnett-0.2.0-r1.apk   # only to change the lock: regenerate, review the diff, commit
+openwrt/lock-source.sh STORE-DIR   # after a relock: the source of the new lock, into lock/source.json and the store directory
 ```
 
 The Image Builders (about 100 MB each) land in `openwrt/.cache/ib/<target>/`, the locked packages

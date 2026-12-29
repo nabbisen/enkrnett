@@ -44,6 +44,10 @@ cat > "$ROOT/openwrt/lock/packages/second.json" <<EOF
   {"path": "packages/y/base/one.apk", "sha256": "$ONE"}]}
 EOF
 
+# The record of the lock's source files (ENK-BUILD-016): empty here, filled further down.
+no_source() { echo '{"format": 1, "repository": "https://upstream.invalid/openwrt.git", "trees": [], "targets": {}, "archives": []}' > "$ROOT/openwrt/lock/source.json"; }
+no_source
+
 fresh() { rm -rf "$T/store"; store add "$T/store" "$T"/files/* > /dev/null; }
 
 # ----- add -------------------------------------------------------------------------------------
@@ -174,9 +178,40 @@ sed 's/"format": 1/"format": 99/' "$T/inputs.json" > "$ROOT/openwrt/lock/inputs.
 run store check "$T/store"
 expect "check does not pass on a lock of an unknown format" test "$rc" -ne 0
 cp "$T/inputs.json" "$ROOT/openwrt/lock/inputs.json"
+cp -r "$ROOT/openwrt/lock/packages" "$T/packages.aside"
 rm "$ROOT"/openwrt/lock/packages/*.json
 run store check "$T/store"
 expect "check does not pass without package locks" test "$rc" -ne 0
+
+# ----- the source files (ENK-BUILD-016) --------------------------------------------------------
+cp "$T"/packages.aside/*.json "$ROOT/openwrt/lock/packages/"
+fresh
+printf 'a tree\n' > "$T/openwrt-aaaa.tar"; printf 'a configuration\n' > "$T/config.buildinfo"; printf 'a source\n' > "$T/one.tar.xz"
+TREE=$(sha_of "$T/openwrt-aaaa.tar"); CONFIG=$(sha_of "$T/config.buildinfo"); SOURCE=$(sha_of "$T/one.tar.xz")
+cat > "$ROOT/openwrt/lock/source.json" <<EOF
+{"format": 1, "repository": "https://upstream.invalid/openwrt.git",
+ "trees": [{"commit": "aaaa", "file": "openwrt-aaaa.tar", "sha256": "$TREE"}],
+ "targets": {"t/a": [{"file": "config.buildinfo", "sha256": "$CONFIG", "read_from": "$UP/targets/t/a/config.buildinfo"}]},
+ "archives": [{"file": "one.tar.xz", "sha256": "$SOURCE", "trees": ["aaaa", "bbbb"]}]}
+EOF
+run store check "$T/store"
+expect "check fails on a missing source file as on a missing input" test "$rc" -ne 0
+expect "check names a missing source archive" says "missing      $SOURCE  one.tar.xz"
+expect "check names a missing tree" says "missing      $TREE  openwrt-aaaa.tar"
+expect "check names a missing record" says "missing      $CONFIG  config.buildinfo"
+expect "check counts inputs and source together" says "3 of 6 files"
+store add "$T/store" "$T/openwrt-aaaa.tar" "$T/config.buildinfo" "$T/one.tar.xz" > /dev/null
+run store check "$T/store"
+expect "check passes when the source files are there" test "$rc" -eq 0
+run store index "$T/store"
+expect "index gives a tree its repository and commit" says "$(printf '%s\t7\topenwrt-aaaa.tar\thttps://upstream.invalid/openwrt.git aaaa' "$TREE")"
+expect "index gives a record its address" says "$(printf 'config.buildinfo\t%s' "$UP/targets/t/a/config.buildinfo")"
+expect "index has a line for each tree that names an archive" test "$(grep -c "^$SOURCE" <<< "$out")" -eq 2
+rm "$ROOT/openwrt/lock/source.json"
+run store check "$T/store"
+expect "a lock without a record of its source is not checked as if it had none" test "$rc" -ne 0
+expect "and the run says which tool writes it" says "openwrt/lock-source.sh"
+no_source
 
 echo
 if [ "$failures" -eq 0 ]; then echo "store: every check passed"; else echo "store: $failures checks FAILED"; exit 1; fi

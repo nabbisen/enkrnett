@@ -7,7 +7,7 @@
  "openwrt_release": "25.12.5",
  "read_on": "2026-11-26",
  "source": {
-  "comment": "Where these packages come from, for the source offer of ENK-BUILD-012: the branch of openwrt/openwrt; the revision of the point release, which built the archives, every file read from targets/ and the packages inside the Image Builder; for the files read from the package feed, the last commit of the branch not after the end of read_on, at or before which each was built; and the revisions of any other feed a locked file comes from. Each package states its own recipe directory (origin) and licence.",
+  "comment": "Where these packages come from, for the document that says where their source is (ENK-BUILD-012): the branch of openwrt/openwrt; the revision of the point release, which built the archives, every file read from targets/ and the packages inside the Image Builder; for the files read from the package feed, the last commit of the branch not after the end of read_on, at or before which each was built; and the revisions of any other feed a locked file comes from. Each package states its own recipe directory (origin) and licence.",
   "branch": "openwrt-25.12",
   "target_revision": "r33051-f5dae5ece4",
   "feed_revision_not_later_than": "b96479146011e778e634a4fb6dd27d1573aead4a",
