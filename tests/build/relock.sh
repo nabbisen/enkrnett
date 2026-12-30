@@ -184,6 +184,22 @@ feeds; cp "$T/first.json" "$LOCKFILE"
 package "$FEED/one-1.0-r1.apk" one 1.0-r2 feeds/base/utils/one MIT
 refused "a file that states another version than the feed lists stops it" "one 1.0-r1: the file says one 1.0-r2"
 
+# A printed field that holds an unusual character: a person reads it before it is locked.
+printf 'ba\033d - 1-r1\n' >> "$T/manifest"
+refused "a name with an escape character stops it" "'ba\\x1bd': its name holds a character outside the usual ones: 'ba\\x1bd'"
+printf 'ta\tb - 1-r1\n' >> "$T/manifest"
+refused "  or with a tab" "'ta\\tb': its name holds"
+echo 'bad - 1(0)-r1' >> "$T/manifest"
+refused "a version with such a character stops it" "'bad': its version holds a character outside the usual ones: '1(0)-r1'"
+package "$OWN/drv-3-r1.apk" drv 3-r1 'feeds/base/kernel/d$rv' GPL-2.0
+refused "a recipe directory with such a character stops it" "'drv': its recipe directory holds a character outside the usual ones: 'feeds/base/kernel/d\$rv'"
+package "$OWN/drv-3-r1.apk" drv 3-r1 feeds/base/kernel/drv "GPL-2.0 (see COPYING)"
+refused "a licence with such a character stops it" "'drv': its licence holds a character outside the usual ones: 'GPL-2.0 (see COPYING)'"
+package "$OWN/drv-3-r1.apk" drv 3-r1 feeds/base/kernel/drv "MIT$(printf '\303\251')"
+refused "  a letter that is not of ASCII as well" "'drv': its licence holds"
+printf 'two words - 1-r1\n' >> "$T/manifest"
+refused "  and a space anywhere but in a licence" "'two words': its name holds"
+
 echo 'gone - 1-r1' >> "$T/manifest"
 refused "a resolved package that no feed lists stops it" "not found in any feed: gone 1-r1"
 

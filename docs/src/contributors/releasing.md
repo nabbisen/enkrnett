@@ -33,9 +33,12 @@ operator. The design is `docs/src/design/build.md` §7 and `release.md`; this pa
      Regenerated with `openwrt/lock-packages.sh PROFILE --apk ENKRNETT.apk` when the baseline moves
      or a profile's package list changes; the diff is reviewed like code. The script reads the live
      feeds this once, fetches every package in that run into `openwrt/.cache/store` under its hash,
-     and stops, writing no lock, at a package of another feed than the release's source tree, or at
-     one that needs a notice and has none (it states no licence, or installs a file under
-     `/lib/firmware`); every build afterwards reads only the lock.
+     and stops, writing no lock, at a package of another feed than the release's source tree, at one
+     that needs a notice and has none (it states no licence, or installs a file under
+     `/lib/firmware`), or at one whose name, version, recipe directory or licence holds a character
+     that is not usual in such a field: these are printed for people to read, so a person reads an
+     unusual one first, and widens the set in `openwrt/apk_record.py` if it is harmless. Every
+     build afterwards reads only the lock.
    - `Cargo.lock`, `ui/package-lock.json`, `openwrt/patches/*.patch`: committed with the tree.
    - `openwrt/lock/image-parts.json`: for each profile, what its image takes out of the Image
      Builder besides the kernel and packages, read by a person from the profile's image recipe.

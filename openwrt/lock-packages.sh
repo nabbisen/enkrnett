@@ -24,9 +24,11 @@
 # carries itself (base-files, kernel, libc) are covered by the archive's hash and listed apart.
 #
 # Stops, writing no lock: a package of another feed than the release's own source tree (its
-# recipe is not under feeds/base/), and a package that needs a notice and has none in
+# recipe is not under feeds/base/), a package that needs a notice and has none in
 # openwrt/lock/notices/ and notices.json: one that states no licence, or installs a file or link
-# under /lib/firmware.
+# under /lib/firmware; and a package whose name, version, recipe directory or licence holds a
+# character that is not usual in one (openwrt/apk_record.py), since these are printed. A package's
+# file name is its name and version.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 SCRIPTS=$(cd "$(dirname "$0")" && pwd)
@@ -96,9 +98,11 @@ while read -r repo; do
 done < "$IB/repositories.feeds"
 
 # Which file of which feed each resolved package is: one line, name, version, address.
-python3 -I - "$W" "$IB_OWN" <<'EOF'
+python3 -IB - "$SCRIPTS" "$W" "$IB_OWN" <<'EOF'
 import glob, json, sys
-w, ib_own = sys.argv[1:]
+scripts, w, ib_own = sys.argv[1:]
+sys.path.insert(0, scripts)
+import apk_record
 
 
 def split(stem):
@@ -114,7 +118,7 @@ feeds = []
 for u in sorted(glob.glob(f"{glob.escape(w)}/feed*.url")):
     with open(u[:-4] + ".json", encoding="utf-8") as f:
         feeds.append((open(u, encoding="utf-8").read().strip(), json.load(f).get("packages", {})))
-wanted, from_ib, missing = [], [], []
+wanted, from_ib, missing, odd = [], [], [], []
 with open(f"{w}/manifest", encoding="utf-8") as f:
     for line in f:
         parts = line.split(" - ")
@@ -122,6 +126,11 @@ with open(f"{w}/manifest", encoding="utf-8") as f:
             continue
         name, version = parts[0].strip(), parts[1].strip()
         if name == "enkrnett":
+            continue
+        # Looked at here, before the fields are written into lines that a tab would cut.
+        said = [apk_record.unusual(name, "name", name), apk_record.unusual(name, "version", own.get(name, version))]
+        if any(said):
+            odd += [s for s in said if s]
             continue
         if name in own:
             from_ib.append((name, own[name]))
@@ -135,6 +144,8 @@ with open(f"{w}/manifest", encoding="utf-8") as f:
             missing.append(f"{name} {version}")
         else:
             wanted.append((name, version, f"{feed}/{name}-{version}.apk"))
+if odd:
+    sys.exit("\n".join(["relock: no lock written:"] + [f"  {s}" for s in odd]))
 if missing:
     sys.exit("relock: not found in any feed: " + ", ".join(missing))
 with open(f"{w}/wanted", "w", encoding="utf-8") as f:
@@ -185,6 +196,11 @@ firmware = set()
 def record(name, version, path):
     """origin and license of the package file, which must be the package the manifest named."""
     r = apk_record.read(apk, path)
+    # Before anything of the file is printed or compared.
+    said = [apk_record.unusual(name, field, r[key]) for field, key in
+            (("name", "name"), ("version", "version"), ("recipe directory", "origin"), ("licence", "license"))]
+    if any(said):
+        sys.exit("\n".join(["relock: no lock written:"] + [f"  {s}" for s in said if s]))
     if (r["name"], r["version"]) != (name, version):
         sys.exit(f"relock: {name} {version}: the file says {r['name']} {r['version']}")
     if apk_record.firmware(apk, path):

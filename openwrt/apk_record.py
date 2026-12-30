@@ -11,11 +11,23 @@ package installs: a file or a link among the firmware files asks for a notice (R
                                                   the package file, a tab, the path in it
 """
 import json
+import re
 import subprocess
 import sys
 
 FIELDS = ("name", "version", "origin", "license")
 FIRMWARE = "lib/firmware"
+
+
+def unusual(package, field, value):
+    """None, or what is said of a printed field of a package that holds a character which is no
+    letter or digit of ASCII and none of . _ ~ + / : - (in a licence, the space besides). These
+    fields are printed in the documents and the index, so a person reads an unusual one before it
+    is locked, and widens the set here if it is harmless (RFC 018 §1.9)."""
+    allowed = r"[A-Za-z0-9._~+/:\- ]*" if field == "licence" else r"[A-Za-z0-9._~+/:\-]*"
+    if value is None or re.fullmatch(allowed, value):
+        return None
+    return f"{ascii(package)}: its {field} holds a character outside the usual ones: {ascii(value)}"
 
 
 def dumped(apk, path):
