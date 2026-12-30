@@ -156,7 +156,7 @@ step's work the one function and the table of every package stay.
 | 2 | Creates the release `TAG` as a **draft**. Uploads every public file (section 1) as an asset named by its hash, one after the other and not faster than the host allows (below). Then `INDEX.tsv` (the output of `index`) and `SOURCE.md`, last |
 | 3 | With `--resume`, in a draft: an asset that is complete and whose name is the hash of a public file stays. An asset that is incomplete, or whose bytes do not have the hash it is named by, is removed and uploaded again. The two named files are always made again. An asset that is none of these stops the run, which names it |
 | 4 | Downloads every asset of the draft and checks it against the lock |
-| 5 | Only then publishes the release, not marked as latest, and prints the address that goes into the lock: `https://github.com/REPOSITORY/releases/download/TAG` |
+| 5 | Only then publishes the release, asking the host not to mark it as latest, and prints the address that goes into the lock: `https://github.com/REPOSITORY/releases/download/TAG`. The host shows the newest published release as the latest when none is marked (seen at the first publication); with one release for each lock that is the newest lock's, and no lock reads "latest" |
 | 6 | When the host refuses (an answer of the 400s: a limit, a right that is missing, a name that is taken), it stops at once with the draft as it is, prints what the host said, and says that `--resume` goes on. It never sends a refused request again by itself |
 | 7 | When an upload fails by the host's or the connection's fault (an answer of the 500s, or none), it removes what that try left in the draft under the file's name, whatever its state, waits, and tries again: three tries in all, then it stops as in row 6 |
 | 8 | When the request that publishes fails in that way, the tool does not know whether the release is published. It reads the release and says what is true: published, with the address, ending well; or still a draft, with `--resume`. It never says "nothing is published" of a release it has not read (added 2026-12-30) |
@@ -260,7 +260,7 @@ character in such a text can hide or change what a terminal shows.
 | | |
 |---|---|
 | The documents | Rule 8 of [source-document.md](./source-document.md): line feeds only, no other control character, no format character of Unicode. A notice's line endings are written as the document's; the tool refuses everything else of that kind and names the line |
-| `INDEX.tsv` | The same, with the tab between its four fields and nowhere else. `index` refuses a file name or a place that holds a tab, a line ending or any other such character |
+| `INDEX.tsv` | The same, with the tab between its four fields and nowhere else. The store tool refuses a file name or a place of the lock that holds a tab, a line ending or any other such character, in every command: the field is looked at where the lock is read, while it is still one |
 | The notice files | Unchanged: byte for byte the archive's member, and checked against it as before. Only what is printed is plain |
 | Never | Taking such a character out without a word, a carriage return before a line feed in a notice excepted, which the document says of itself |
 
@@ -449,6 +449,15 @@ The set of D-27 is a part of the rehearsed one, sent by the same command; the re
 made again for it either. New is which files `publish` takes. That is shown on the same
 repository with small files: one whole publication of a lock that names a build archive, after
 which the release holds every public file and no asset with the archive's hash.
+
+**Made on 2026-12-30.** The first release of the store is `25.12.5-1` in
+`nabbisen/enkrnett-inputs`, published by `publish` in one run from the branch as it stood after
+step 2a: the 367 public files, `INDEX.tsv` and `SOURCE.md`, which the owner had read as the tool
+makes it. It was published while the repository was still private, every file was read back and
+compared by the architect, and the repository was made public only then. The address for the
+lock is `https://github.com/nabbisen/enkrnett-inputs/releases/download/25.12.5-1`. That name is
+spent: a fault in the release is not repaired in place, and the next release of this lock would
+be `25.12.5-2`.
 
 You then receive the store's address. Run `store.sh check ADDRESS` yourself and put the output
 in the report.

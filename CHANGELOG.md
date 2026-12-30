@@ -32,6 +32,10 @@ Towards 0.3.1, *Maintenance* (ROADMAP). No code has changed since 0.3.0.
 - A package that installs a file among the firmware files is locked only with its notice, as
   one that states no licence is: three drivers of the two device images carry their maker's
   firmware under conditions of its own (owner, 2026-12-30; RFC 018 §1.9, ENK-BUILD-016).
+- The input store has its first release: `25.12.5-1` in `nabbisen/enkrnett-inputs`, 367 files,
+  the packages of the present lock and their source, each named by its SHA-256, with an index
+  and the document that says where each part of the source is (2026-12-30). What people read
+  there is plain text: no control or format character from somebody else's file reaches it.
 
 ## 0.3.0 (2026-11-27)
 
