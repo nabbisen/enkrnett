@@ -242,6 +242,13 @@ installs a file or a link under `/lib/firmware`; the second is read from each pa
 list. The project's owner decides what the notice is. The tool judges no licence: it stops at a
 package that needs one and has none.
 
+The two documents and the store's index are read by people, often in a terminal, and parts of
+them come from files the project did not write. They are plain text: line feeds, and no other
+control character and no format character of Unicode. A notice that ends its lines with CR LF is
+printed with line feeds, and its file beside the lock stays as the archive has it. Anything else of
+that kind stops the tool, which takes nothing out: the documents name the line, and the store tool
+refuses a file name or a place of the lock that holds one.
+
 `openwrt/source_document.py` makes `SOURCE.md` for a release of the store and `source.md` for a
 release of Enkrnett, from the lock and the record, with one function for what the two share. It
 is not made while a package that states no licence lacks its notice, or a notice its file.

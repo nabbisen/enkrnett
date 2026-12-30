@@ -20,6 +20,8 @@
 #                                            The place of a source tree is OpenWrt's repository
 #                                            and the commit; of a source archive, the commit and the
 #                                            recipe that fetched it, one line for each.
+#                                            The index is plain text: a file name or a place with
+#                                            a control or format character stops every command.
 #   openwrt/store.sh publish STORE-DIR REPOSITORY TAG [--resume]
 #                                            puts the public files into release TAG of a GitHub
 #                                            repository (OWNER/NAME), with gh: a draft first, every
@@ -50,7 +52,7 @@ usage() { echo "usage: $0 add STORE-DIR FILE... | check [--whole] STORE | index 
 # SDKs; `whole` both (RFC 018 §1.9, D-27). A lock it cannot read is an error.
 lock_entries() {
   python3 - "$ROOT" "$LOCK" "$1" <<'EOF'
-import glob, json, os, re, sys
+import glob, json, os, re, sys, unicodedata
 
 root, inputs_path, which = sys.argv[1:]
 
@@ -89,6 +91,14 @@ for path in package_locks:
         entries.append((package["sha256"], place, place.rsplit("/", 1)[-1]))
 
 entries = {"public": entries, "build": build, "whole": entries + build}[which]
+# The index and the messages are plain text, a field of them between two tabs or line ends: no
+# file name or place holds a control or format character of Unicode, or a line separator. Looked
+# at here, where each field is still one.
+for sha, place, name in entries:
+    for field in (name, place):
+        found = next((c for c in field if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp")), None)
+        if found:
+            sys.exit(f"store: a file name or a place of the lock holds U+{ord(found):04X}: {ascii(field)}")
 for sha, place, name in sorted(set(entries)):
     if not re.fullmatch(r"[0-9a-f]{64}", sha):
         sys.exit(f"store: not a SHA-256 in lower case: {sha!r} ({place})")
