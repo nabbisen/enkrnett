@@ -36,6 +36,9 @@ state no licence* is now *Packages passed on under a notice*, and says of each w
 The table of every package points to it. And one sentence above that table of `SOURCE.md` says
 which rows are no files of the release.
 
+**Added 2026-12-30, after the second measurement.** The set holds the archive of the toolchain's
+hardening headers. One sentence of *Where the source is* says what it is doing there.
+
 ## Rules for both
 
 | # | Rule |
@@ -85,8 +88,10 @@ fetches for it is in this release, under the SHA-256 by which its recipe names i
 or `PKG_MIRROR_HASH`). `INDEX.tsv` names, beside each archive, the recipe it was fetched for.
 The other packages are built from files of the tree itself; or from the kernel, whose archive
 is named in the same way in `target/linux/generic/`; or from the compiler and the C library,
-whose archives are named in `toolchain/`. A recipe can name further archives, for packages
-that are not in the table below. Those are not in this release.
+whose archives are named in `toolchain/`. The headers of `toolchain/fortify-headers` are
+compiled into programs that are built with them, and their archive is here too. A recipe can
+name further archives, for packages that are not in the table below. Those are not in this
+release.
 
 A tree archive can be made again from OpenWrt's repository and compared. The repository is
 `{repository}`.

@@ -263,6 +263,7 @@ source of those packages and of no other.
 | The tool | A file that a recipe's download leaves and that is not the recipe's stated source needs an entry with that recipe, name and SHA-256: without one the tool stops and names the file. With one: when a package of `for` is locked, the file is a source archive like any other; when none is, it is not added to the store and not written into `source.json`, and the run says so |
 | Also stops the tool | An entry whose file no download left; a name in `for` that is no package of that recipe in OpenWrt's metadata. A record that has gone stale is read again, not passed over |
 | Not for | `target/linux` and the recipes under `toolchain/`: they are no packages, OpenWrt's metadata states no source for them, and what their download leaves is their source |
+| In a release | `release-assemble.sh` puts it into the release's `lock/` with the other records of the lock: whoever holds a release can see why an archive that a recipe names is not among its source |
 
 Today, read at the release's revision (`package/kernel/mac80211/broadcom.mk`):
 
