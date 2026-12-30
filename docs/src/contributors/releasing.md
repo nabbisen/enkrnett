@@ -37,6 +37,10 @@ operator. The design is `docs/src/design/build.md` §7 and `release.md`; this pa
    - `openwrt/lock/image-parts.json`: for each profile, what its image takes out of the Image
      Builder besides the kernel and packages, read by a person from the profile's image recipe.
      A new profile needs its entry, an empty list included.
+   - `openwrt/lock/further-downloads.json`: the files that a recipe's download fetches beside the
+     recipe's own source, each with the packages whose rules read it, read by a person from the
+     recipe. The source tool stops at such a file without an entry, and at an entry that has gone
+     stale; a file is held when one of its packages is locked, and not otherwise.
    - `openwrt/lock/source.json`: the source of the packages and of what an image takes out of the
      Image Builder, written by `openwrt/lock-source.sh STORE-DIR` after a relock and never by
      hand (ENK-BUILD-016). `STORE-DIR` holds the lock's packages. The tool reads OpenWrt's
