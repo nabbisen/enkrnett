@@ -23,7 +23,8 @@ The integration tests start the daemon in-process on an ephemeral port against t
 and drive it over TCP; they take about two seconds.
 
 The build's own tools have tests of their own, one script each under `tests/build/`
-(`tests/build/store.sh`, `fetch.sh`, `publish.sh`, `record.sh`, `source.sh`); they need no network, and CI runs them with none.
+(`tests/build/store.sh`, `fetch.sh`, `publish.sh`, `record.sh`, `source.sh`, `relock.sh`); they need no
+network, and CI runs them with none.
 
 ## Run the daemon against the mock platform
 
@@ -83,7 +84,7 @@ openwrt/build-image.sh elecom_wrc-1167gst2 --apk openwrt/out/enkrnett-0.2.0-r1.a
 openwrt/build-image.sh buffalo_wcr-1166ds   --apk openwrt/out/enkrnett-0.2.0-r1.apk --twice
 openwrt/release-assemble.sh 0.2.0 [--sequence N --notes-url URL]   # openwrt/out/release/0.2.0: hashes, lock, report, source.md, index
 openwrt/lock-packages.sh elecom_wrc-1167gst2 --apk openwrt/out/enkrnett-0.2.0-r1.apk   # only to change the lock: regenerate, review the diff, commit
-openwrt/lock-source.sh STORE-DIR   # after a relock: the source of the new lock, into lock/source.json and the store directory
+openwrt/lock-source.sh openwrt/.cache/store   # after a relock: the source of the new lock, into lock/source.json and the store (releasing.md §1 has the order)
 ```
 
 Needs `zstd`, `patch`, `python3`, `curl`. The whole procedure of a release, including the signing

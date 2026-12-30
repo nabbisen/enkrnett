@@ -27,12 +27,15 @@ operator. The design is `docs/src/design/build.md` §7 and `release.md`; this pa
    - `openwrt/lock/inputs.json`: the Image Builder and SDK archives with their SHA-256, the Rust
      nightly, the Node major, the squashfs settings, the budgets; edited by hand.
    - `openwrt/lock/packages/<profile>.json`: the OpenWrt packages the image of each profile
-     installs, with version, path and SHA-256, and what each package states of itself: the
-     directory of its recipe in OpenWrt's source and its licence; at the head, the day the feed
-     was read and the revisions that bound what built them (RFC 018 §1.9). Regenerated with
-     `openwrt/lock-packages.sh PROFILE --apk ENKRNETT.apk` when the baseline moves or a profile's
-     package list changes; the diff is reviewed like code. The script reads the live feeds this
-     once; every build afterwards reads only the lock.
+     installs, with version, SHA-256 and the address it was read from, and what each package states
+     of itself: the directory of its recipe in OpenWrt's source and its licence; at the head, the
+     day the feed was read and the revisions that bound what built them (RFC 018 §1.9).
+     Regenerated with `openwrt/lock-packages.sh PROFILE --apk ENKRNETT.apk` when the baseline moves
+     or a profile's package list changes; the diff is reviewed like code. The script reads the live
+     feeds this once, fetches every package in that run into `openwrt/.cache/store` under its hash,
+     and stops, writing no lock, at a package of another feed than the release's source tree, or at
+     one that needs a notice and has none (it states no licence, or installs a file under
+     `/lib/firmware`); every build afterwards reads only the lock.
    - `Cargo.lock`, `ui/package-lock.json`, `openwrt/patches/*.patch`: committed with the tree.
    - `openwrt/lock/image-parts.json`: for each profile, what its image takes out of the Image
      Builder besides the kernel and packages, read by a person from the profile's image recipe.
@@ -53,6 +56,22 @@ operator. The design is `docs/src/design/build.md` §7 and `release.md`; this pa
      package may be passed on and which files of its source archive are the notice; no tool
      decides that. The text is taken out of the archive unchanged, and the tool compares it byte
      for byte.
+
+   **A relock, in this order.** A commit that changes the lock comes last, because every build of
+   that commit reads its packages from the store.
+
+   1. Relock: `openwrt/lock-packages.sh PROFILE --apk ENKRNETT.apk` for each profile. A new
+      Image Builder or SDK is entered in `inputs.json` by hand first, and added with
+      `openwrt/store.sh add openwrt/.cache/store FILE...`, where the relock finds it.
+   2. For a new profile, what its image takes out of the Image Builder, into
+      `openwrt/lock/image-parts.json`.
+   3. The source of the new lock: `openwrt/lock-source.sh openwrt/.cache/store`.
+   4. `openwrt/store.sh check --whole openwrt/.cache/store`: the whole store, which is what the
+      offline place receives.
+   5. `openwrt/store.sh publish openwrt/.cache/store REPOSITORY TAG`: the public files alone.
+   6. `openwrt/store.sh check ADDRESS`, with the address `publish` printed.
+   7. The address into `openwrt.store` of `inputs.json`.
+   8. Only now the commit that changes the lock.
 4. The carried patches are reviewed for removal (checklist item 8): each header names its upstream
    commit and removal condition. A patch that no longer applies to the locked package stops the
    image build with that message.
