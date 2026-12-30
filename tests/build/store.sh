@@ -127,6 +127,24 @@ expect "index names it" says "lacks $TWO  two.apk"
 expect "index prints no part of an index then" silent_on "$ONE"
 cp "$T/first.json" "$ROOT/openwrt/lock/packages/first.json"
 
+# The index is plain text: a field of it holds no tab, line ending or other such character.
+# odd PATH: the first lock names one package, read from PATH (as JSON writes it).
+odd() {
+  printf '{"format": 1, "packages": [{"path": "%s", "sha256": "%s"}]}' "$1" "$ONE" > "$ROOT/openwrt/lock/packages/first.json"
+  run store index "$T/store"
+}
+odd 'packages/x/base/o\tne.apk'
+expect "index refuses a file name with a tab" test "$rc" -ne 0
+expect "  and names it, escaped" says "holds U+0009: 'o\tne.apk'"
+expect "  and prints no part of an index" silent_on "$ONE"
+odd 'packages/x/ba\nse/one.apk'
+expect "  and a place with a line ending" says "holds U+000A"
+odd 'packages/x/base/one\u202e.apk'
+expect "  and a format character of Unicode" says "holds U+202E: 'one\u202e.apk'"
+odd 'packages/x/base/one\u2028.apk'
+expect "  and a line separator" says "holds U+2028"
+cp "$T/first.json" "$ROOT/openwrt/lock/packages/first.json"
+
 # ----- check, an address -----------------------------------------------------------------------
 # The stand-in serves $SERVED. A file .fail-<hash> there holds how many transfers of that hash
 # break off, after half the bytes.

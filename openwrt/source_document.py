@@ -9,11 +9,16 @@
 LOCK-DIR holds inputs.json, packages/*.json, source.json, image-parts.json, notices.json and
 notices/ (and, for a release, patches/, empty when nothing is carried). The words are fixed by
 work package 013 / input-store; the tables and names come from the lock and the record.
+
+The document is plain text: UTF-8, line feeds, and no other control or format character of
+Unicode. A notice's CR LF is written as LF; anything else of that kind stops the tool, which
+takes nothing out.
 """
 import glob
 import json
 import os
 import sys
+import unicodedata
 
 PROJECT = "https://github.com/nabbisen/enkrnett"
 NOT_STATED = "Not stated: see the notice below"
@@ -27,6 +32,9 @@ REASONS = {
     "licence the package states, {licence}, which is this.",
 }
 FROM_FEED = "The tree of the feed, or an earlier revision"
+# Unicode's general categories of what plain text does not hold, the line feed excepted:
+# controls, format characters, and the separators of lines and paragraphs.
+NOT_PLAIN = ("Cc", "Cf", "Zl", "Zp")
 
 
 def refuse(message):
@@ -131,8 +139,14 @@ class Lock:
         if not files:
             refuse(f"the notice of {name} names an archive that source.json does not: {sha}")
         sentence = REASONS[entry["reason"]].format(licence=" and ".join(stated))
-        with open(os.path.join(self.dir, "notices", f"{name}.txt"), encoding="utf-8", newline="") as f:
-            return sentence, entry["members"], files[0], sha, f.read()
+        with open(os.path.join(self.dir, "notices", f"{name}.txt"), "rb") as f:
+            data = f.read()
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            refuse(f"the notice of {name} is not UTF-8")
+        # Printed with the document's line endings. The file beside the lock stays the archive's.
+        return sentence, entry["members"], files[0], sha, text.replace("\r\n", "\n")
 
 
 def cell(text):
@@ -242,7 +256,8 @@ def notices_part(lock):
         return out + ["None."]
     out += [
         "Each of these packages is passed on under the notice printed with it. The notice is given in",
-        "full, as it stands in the source archive named with it.",
+        "full, as it stands in the source archive named with it. Its line endings are written as those",
+        "of this document.",
     ]
     for name in names:
         sentence, members, archive, sha, text = lock.notice(name)
@@ -406,13 +421,30 @@ def release_document(lock_dir, version, profiles):
     return "\n".join(out + IF_WRONG) + "\n"
 
 
+def plain(document):
+    """The document, when it is plain text. The line it names is shown with every character
+    that is not ASCII escaped, so that the message itself can be read in a terminal."""
+    heading = None
+    for number, line in enumerate(document.split("\n"), 1):
+        if line.startswith("#"):
+            heading = line
+        found = next((c for c in line if unicodedata.category(c) in NOT_PLAIN), None)
+        if found:
+            refuse(
+                f"line {number} of the document, under {ascii(heading)}, would hold U+{ord(found):04X}: {ascii(line)}. "
+                "The document is plain text: a person reads what this is before it is printed"
+            )
+    return document
+
+
 def main():
     if len(sys.argv) == 4 and sys.argv[1] == "store":
-        sys.stdout.write(store_document(sys.argv[2], sys.argv[3]))
+        document = store_document(sys.argv[2], sys.argv[3])
     elif len(sys.argv) >= 5 and sys.argv[1] == "release":
-        sys.stdout.write(release_document(sys.argv[2], sys.argv[3], sys.argv[4:]))
+        document = release_document(sys.argv[2], sys.argv[3], sys.argv[4:])
     else:
         sys.exit(f"usage: {sys.argv[0]} store LOCK-DIR TAG | release LOCK-DIR VERSION PROFILE...")
+    sys.stdout.buffer.write(plain(document).encode("utf-8"))
 
 
 if __name__ == "__main__":

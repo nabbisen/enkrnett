@@ -32,7 +32,8 @@ mkdir -p "$T/upstream/src" "$T/files" "$T/bin" "$T/web/targets/t/a" "$T/make"
 # An archive of original source each: src/NAME.tar.*, holding NAME-1.0/.
 for d in kernel-1.0 one-1.0 gcc-1.0 musl-1.0 grub-1.0 fortify-1.0 held-1.0 spare-1.0; do mkdir -p "$T/make/$d"; echo "$d" > "$T/make/$d/README"; done
 # A real notice says "offer" and speaks of years: the rules about words are ours and not a notice's.
-printf 'You may offer this on for years,\n' > "$T/make/one-1.0/LICENCE"
+# And one ends its lines with CR LF, as Intel's does.
+printf 'You may offer this on for years,\r\n' > "$T/make/one-1.0/LICENCE"
 printf 'with this notice.\n' > "$T/make/one-1.0/NOTICE"
 tar -C "$T/make" -cJf "$T/upstream/src/kernel.tar.xz" kernel-1.0
 tar -C "$T/make" --zstd -cf "$T/upstream/src/one.tar.zst" one-1.0
@@ -347,6 +348,9 @@ expect "one with a licence and a notice points to it" says '| onetool | `1.0~abc
 expect "a notice is introduced by its reason" says "$(printf '### libone2\n\nThis package states no licence.\n')"
 expect "  firmware beside a driver's licence" says "$(printf '### onetool\n\nThis package states the licence of its driver, MIT. The firmware in it has\nconditions of its own')"
 expect "its notice is printed in full" says "$(printf 'You may offer this on for years,\nwith this notice.\n```')"
+expect "  with the document's line endings" silent_on $'\r'
+expect "  which the document says" says "$(printf 'named with it. Its line endings are written as those\nof this document.')"
+expect "  while its file beside the lock stays the archive's" test "$(head -n 1 "$NOTICES/libone2.txt")" = $'You may offer this on for years,\r'
 expect "with the archive it was read from" says "From \`one-1.0/LICENCE\` and \`one-1.0/NOTICE\` in \`one.tar.zst\` (SHA-256 \`$ONE_SRC\`):"
 expect "it names where to tell of a fault" says "https://github.com/nabbisen/enkrnett/issues"
 expect "it promises nothing, whatever a notice says" no_promise
@@ -421,6 +425,24 @@ refused "a tree the lock names and the record lacks refuses it" "lacks the tree"
 sed -i 's/"license": "MIT"}/"licence": "MIT"}/' "$ROOT/openwrt/lock/packages/dev.json"
 refused "a package lock without licences refuses it" "lacks read_on, or origin or license"
 
+# Rule 8: the document is plain text, and the tool takes nothing out. The line is named, escaped.
+printf 'one\rtwo\n' >> "$NOTICES/libone2.txt"
+refused "a notice with a carriage return alone refuses it" "under '### libone2', would hold U+000D: 'one\\rtwo'"
+printf 'clear \033[2J\n' >> "$NOTICES/libone2.txt"
+refused "  or with an escape character" "would hold U+001B: 'clear \\x1b[2J'"
+printf 'turned \342\200\256 round\n' >> "$NOTICES/libone2.txt"
+refused "  or with a format character of Unicode" "would hold U+202E: 'turned \\u202e round'"
+printf 'one\342\200\250line\n' >> "$NOTICES/libone2.txt"
+refused "  or with a line separator" "would hold U+2028"
+printf 'one\342\200\251paragraph\n' >> "$NOTICES/libone2.txt"
+refused "  or with a paragraph separator" "would hold U+2029"
+printf 'a\ttab\n' >> "$NOTICES/libone2.txt"
+refused "  or with a tab" "would hold U+0009"
+printf '\251 not UTF-8\n' >> "$NOTICES/libone2.txt"
+refused "a notice that is not UTF-8 refuses it" "the notice of libone2 is not UTF-8"
+sed -i 's/"license": "MIT"}/"license": "MIT\\u001b[8m"}/' "$ROOT/openwrt/lock/packages/dev.json"
+refused "  and such a character from a lock, wherever it comes from" "would hold U+001B"
+
 sed -i "s|\"store\": \"$STORE_ADDRESS\", ||" "$ROOT/openwrt/lock/inputs.json"
 document release "$ROOT/openwrt/lock" 1.2.3 dev
 expect "a release's document of a lock that names no store is refused" test "$rc" -ne 0
@@ -441,8 +463,14 @@ EOF
 mkdir -p "$T/real/patches"
 cp "$REPO"/openwrt/patches/*.patch "$T/real/patches/"
 profiles=$(cd "$T/real/packages" && for f in *.json; do echo "${f%.json}"; done)
+# Read from the file, byte for byte: nothing but line feeds among the control characters.
+is_plain() { python3 -c 'import sys, unicodedata
+text = open(sys.argv[1], "rb").read().decode("utf-8")
+sys.exit(any(c != "\n" and unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in text))' "$1"; }
 document store "$T/real" 9.9.9-1
 expect "the store's document of this repository's lock is made" test "$rc" -eq 0
+python3 "$REPO/openwrt/source_document.py" store "$T/real" 9.9.9-1 > "$T/real-store.md"
+expect "  it is plain text, whatever its notices end their lines with" is_plain "$T/real-store.md"
 expect "  with its real notices" says "offer to sell"
 expect "  seven of them" test "$(grep -c '^### ' <<< "$out")" -eq 7
 expect "  its words promise nothing" no_promise
@@ -451,6 +479,9 @@ expect "  \"release\" alone is the store's release" one_release store
 # shellcheck disable=SC2086  # one argument for each profile
 document release "$T/real" 1.2.3 $profiles
 expect "the release's document of this repository's lock is made" test "$rc" -eq 0
+# shellcheck disable=SC2086
+python3 "$REPO/openwrt/source_document.py" release "$T/real" 1.2.3 $profiles > "$T/real-release.md"
+expect "  it is plain text" is_plain "$T/real-release.md"
 expect "  and states the carried patch" says "only by the patches listed under *Carried patches*."
 expect "  its words promise nothing" no_promise
 expect "  its addresses are whole" whole_addresses
