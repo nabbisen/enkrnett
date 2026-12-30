@@ -99,7 +99,7 @@ The `ci` workflow, on every push:
 | `ui` | The UI bundle with `npm ci` from the lock, Node 24 | A second `vite build` into another directory, `diff -r` (ENK-BUILD-009) |
 | `mips` | The daemon for `mipsel_24kc` with the pinned nightly and SDK, the budgets (ENK-BUILD-011), the `.apk` | A second build into another target directory, `cmp` (ENK-BUILD-009); a difference fails the job |
 | `images` | Every Tier 1 profile from the lock: `openwrt/build-image.sh PROFILE --apk … --twice` | The two images of each kind byte for byte (ENK-BUILD-010); the result goes into the report, a difference does not fail the job |
-| `images` | `openwrt/release-assemble.sh VERSION`: the release directory | The four version fields |
+| `images` | `openwrt/release-assemble.sh VERSION`: the release directory | The four version fields; every public file of the lock, read back from the store |
 
 The artifact `enkrnett-release-unsigned` is the release directory without signatures:
 
@@ -122,11 +122,18 @@ Anyone with the repository at the tag can rebuild and compare against CI's hashe
 anything is signed, a maintainer does: the images rebuilt on a second host give the same
 `SHA256SUMS` as CI's, or the release is not signed.
 
+Nothing is signed either until both checks passed (ENK-BUILD-015). Before it assembles anything,
+`openwrt/release-assemble.sh` reads every public file of the lock back from the input store (where
+`ENKRNETT_STORE` names a store, every file of the lock from that one, `store.sh check --whole`),
+and with `--offline-store DIR` every file of the lock from the offline place; it stops when either
+check fails, and the build report says which places answered. A report that says "the offline
+place was not checked" is not one to sign from.
+
 ```sh
 openwrt/build-mips.sh --package --twice                    # the daemon and the .apk
 openwrt/build-image.sh elecom_wrc-1167gst2 --apk openwrt/out/enkrnett-VERSION-r1.apk --twice
 openwrt/build-image.sh buffalo_wcr-1166ds   --apk openwrt/out/enkrnett-VERSION-r1.apk --twice
-openwrt/release-assemble.sh VERSION
+openwrt/release-assemble.sh VERSION --offline-store DIR    # DIR: the offline place
 diff openwrt/out/release/VERSION/SHA256SUMS <the published SHA256SUMS>
 ```
 

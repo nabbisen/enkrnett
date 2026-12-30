@@ -4,11 +4,18 @@
 # document that says where the source is, the build report, and a draft of the release index for the signing host to sign. Nothing here signs
 # anything: the key is on the signing host and never on CI (ENK-RLS-007).
 #
-#   openwrt/release-assemble.sh VERSION [--images DIR] [--out DIR] [--sequence N --notes-url URL]
+# Before anything is assembled, the store a build would read is checked (ENK-BUILD-015): every
+# public file of the lock, the packages and their source, is read back from the address in the lock,
+# or, where ENKRNETT_STORE names a store, every file of the lock from that one, the Image Builders
+# and SDKs included. The offline place, when given, is checked for every file.
+#
+#   openwrt/release-assemble.sh VERSION [--images DIR] [--out DIR] [--offline-store DIR]
+#                                       [--sequence N --notes-url URL]
 #
 #   VERSION      must equal the workspace's, the package's and the UI's version (checked)
 #   --images     where openwrt/build-image.sh put the images and reports (default openwrt/out/images)
 #   --out        the release directory (default openwrt/out/release/VERSION)
+#   --offline-store  a second place that holds every file of the lock, a directory
 #   --sequence   with --notes-url: also write index.json, the next publication's index, with
 #                size, hash, minimum free memory and duration per profile (ENK-RLS-006)
 #
@@ -19,14 +26,15 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 VERSION=${1:?VERSION}; shift
-IMAGES="$ROOT/openwrt/out/images"; OUT=""; SEQUENCE=""; NOTES_URL=""
+IMAGES="$ROOT/openwrt/out/images"; OUT=""; SEQUENCE=""; NOTES_URL=""; OFFLINE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --images) IMAGES=$2; shift 2 ;;
     --out) OUT=$2; shift 2 ;;
+    --offline-store) OFFLINE=$2; shift 2 ;;
     --sequence) SEQUENCE=$2; shift 2 ;;
     --notes-url) NOTES_URL=$2; shift 2 ;;
-    *) echo "usage: $0 VERSION [--images DIR] [--out DIR] [--sequence N --notes-url URL]"; exit 2 ;;
+    *) echo "usage: $0 VERSION [--images DIR] [--out DIR] [--offline-store DIR] [--sequence N --notes-url URL]"; exit 2 ;;
   esac
 done
 [ -n "$OUT" ] || OUT="$ROOT/openwrt/out/release/$VERSION"
@@ -45,6 +53,26 @@ check_version "tests/browser/package.json" "$(json_value "$ROOT/tests/browser/pa
 echo "## the images and their reports"
 REPORTS=$(ls "$IMAGES"/enkrnett-"$VERSION"-"$BASELINE"-*.build.json 2>/dev/null || true)
 [ -n "$REPORTS" ] || { echo "no images of $VERSION in $IMAGES (openwrt/build-image.sh PROFILE --apk ...)"; exit 1; }
+
+echo "## the input store (ENK-BUILD-015)"
+STORE=$(store_place)
+[ -z "$OFFLINE" ] || [ -d "$OFFLINE" ] || { echo "--offline-store: not a directory: $OFFLINE"; exit 1; }
+# The public store holds what is passed on; a store that ENKRNETT_STORE names holds the build
+# archives as well, which a build reads from it.
+if [ -n "${ENKRNETT_STORE:-}" ]; then
+  "$ROOT/openwrt/store.sh" check --whole "$STORE" || { echo "the store that ENKRNETT_STORE names does not give every file of the lock; nothing assembled"; exit 1; }
+else
+  "$ROOT/openwrt/store.sh" check "$STORE" || { echo "the input store does not give every public file of the lock; nothing assembled"; exit 1; }
+fi
+[ -z "$OFFLINE" ] || "$ROOT/openwrt/store.sh" check --whole "$OFFLINE" \
+  || { echo "the offline place does not hold every file of the lock; nothing assembled"; exit 1; }
+# What the report says was checked. It is published: neither a directory's path nor the address of
+# a store that is not the lock's goes into it.
+if [ -n "${ENKRNETT_STORE:-}" ]; then CHECKED="every file of the lock, from a store that ENKRNETT_STORE named"
+else CHECKED="every public file of the lock, the packages and their source, from the input store, $STORE"; fi
+if [ -n "$OFFLINE" ]; then CHECKED="$CHECKED; and every file of the lock from the offline place: both answered"
+else CHECKED="$CHECKED; the offline place was not checked"; fi
+
 rm -rf "$OUT"; mkdir -p "$OUT/lock/packages" "$OUT/lock/patches"
 for r in $REPORTS; do
   python3 -c "import json,sys; [print(i['file']) for i in json.load(open(sys.argv[1]))['images']]" "$r" | while read -r f; do cp "$IMAGES/$f" "$OUT/"; echo "  $f"; done
@@ -76,9 +104,9 @@ for p in "$ROOT"/openwrt/patches/*.patch; do [ -f "$p" ] && cp "$p" "$OUT/lock/p
 ( cd "$OUT/lock" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum | sed 's#\./##' > SHA256SUMS )
 
 echo "## the build report (ENK-BUILD-009, 010)"
-python3 - "$OUT" "$VERSION" "$BASELINE" "$RELEASE" <<'EOF' > "$OUT/build-report.md"
+python3 - "$OUT" "$VERSION" "$BASELINE" "$RELEASE" "$CHECKED" <<'EOF' > "$OUT/build-report.md"
 import glob, json, sys
-out, version, baseline, release = sys.argv[1:]
+out, version, baseline, release, checked = sys.argv[1:]
 print(f"# Build report: Enkrnett {version} on OpenWrt {baseline} ({release})\n")
 print("Every image was built by `openwrt/build-image.sh` from `lock/` (the pinned Image Builder, the locked")
 print("packages, no live feed: ENK-BUILD-007, 008). Where a profile was built twice, the two results were")
@@ -94,6 +122,8 @@ ways = sorted({json.load(open(r)).get("inputs_read", "not recorded") for r in gl
 print(f"\nWhere the images' inputs were read, each file by its SHA-256: {'; '.join(ways)}.")
 print("\nThe daemon and the UI bundle are built twice on every CI run and compared (ENK-BUILD-009):")
 print("`.github/workflows/ci.yml`, jobs *mips* and *ui*.")
+print("\nBefore this directory was assembled, the following was read back, each file by its SHA-256")
+print(f"(ENK-BUILD-015): {checked}.")
 EOF
 cat "$OUT/build-report.md" | sed -n 6,20p | sed 's/^/  /'
 

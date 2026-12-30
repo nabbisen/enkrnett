@@ -149,10 +149,14 @@ asset hashes being content hashes. CI does both on every push (`ci.yml`, jobs `m
 ### The release directory (`openwrt/release-assemble.sh`; ENK-BUILD-012)
 
 Checks that the version is the same in `Cargo.toml`, the package Makefile, `ui/package.json` and
-`tests/browser/package.json`; copies the images, manifests and
+`tests/browser/package.json`; reads every public file of the lock back from the input store (where
+`ENKRNETT_STORE` names a store, every file from it), and every file from `--offline-store DIR` when
+given, and
+assembles nothing when a check fails (ENK-BUILD-015); copies the images, manifests and
 build reports; writes `SHA256SUMS` and `SHA512SUMS`; copies the lock (`inputs.json`, the package
 locks, `source.json` and the notices, `Cargo.lock`, the UI lock, the patches) with its own sums;
-writes `build-report.md` (the comparison table for the release notes) and `source.md` (below);
+writes `build-report.md` (the comparison table for the release notes, and which places answered
+for the lock's files) and `source.md` (below);
 with `--sequence N --notes-url URL` also `index.json` for the signing host, with `min_free_kib`
 and `install_seconds` from each profile's `update` block. CI's
 `images` job uploads the directory as `enkrnett-release-unsigned`; the signatures are the
