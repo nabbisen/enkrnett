@@ -1,6 +1,6 @@
 #!/bin/bash
-# openwrt/apk_record.py: what a package states of itself, for the lock's record and the offer of
-# source (ENK-BUILD-012). No network, no OpenWrt: a stand-in for `apk adbdump` prints what the
+# openwrt/apk_record.py: what a package states of itself, for the lock's record and the document
+# that says where the source is (ENK-BUILD-012). No network, no OpenWrt: a stand-in for `apk adbdump` prints what the
 # test gives it.
 #
 #   tests/build/record.sh

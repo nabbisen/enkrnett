@@ -40,10 +40,6 @@
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-# A transfer that fails is tried this often in all. Bytes with a wrong hash are never fetched
-# again: that is an answer, and a wrong one.
-FETCH_ATTEMPTS=3
-
 usage() { echo "usage: $0 add STORE-DIR FILE... | check [--whole] STORE | index STORE-DIR | publish STORE-DIR REPOSITORY TAG [--resume]" >&2; exit 2; }
 
 # lock_entries public|build|whole -> "hash<TAB>file name<TAB>place it was read from", one line for
@@ -56,20 +52,18 @@ import glob, json, os, re, sys, unicodedata
 
 root, inputs_path, which = sys.argv[1:]
 
-def load(path):
+def load(path, form=2):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    if data.get("format") != 1:
+    if data.get("format") != form:
         sys.exit(f"store: {path}: lock format {data.get('format')!r} is not one this tool reads")
     return data
 
-openwrt = load(inputs_path)["openwrt"]
-downloads = openwrt["downloads"].rstrip("/")
 entries = []
 record_path = os.path.join(root, "openwrt/lock/source.json")
 if not os.path.exists(record_path):
     sys.exit(f"store: no {record_path}: the lock's source files are not recorded (openwrt/lock-source.sh)")
-record = load(record_path)
+record = load(record_path, 1)
 for tree in record["trees"]:
     entries.append((tree["sha256"], f"{record['repository']} {tree['commit']}", tree["file"]))
 for files in record["targets"].values():
@@ -79,15 +73,17 @@ for archive in record["archives"]:
     for one in archive["fetched_for"]:
         entries.append((archive["sha256"], f"{one['tree']} {one['recipe']}", archive["file"]))
 build = []
-for target in openwrt["targets"].values():
+for target in load(inputs_path)["openwrt"]["targets"].values():
     for kind in ("sdk", "image_builder"):
-        build.append((target[kind]["sha256"], target[kind]["url"], target[kind]["url"].rsplit("/", 1)[-1]))
+        if kind in target:
+            url = target[kind]["url"]
+            build.append((target[kind]["sha256"], url, url.rsplit("/", 1)[-1]))
 package_locks = sorted(glob.glob(os.path.join(glob.escape(root), "openwrt/lock/packages/*.json")))
 if not package_locks:
     sys.exit("store: no package lock under openwrt/lock/packages/")
 for path in package_locks:
     for package in load(path)["packages"]:
-        place = f"{downloads}/{package['path']}"
+        place = package["read_from"]
         entries.append((package["sha256"], place, place.rsplit("/", 1)[-1]))
 
 entries = {"public": entries, "build": build, "whole": entries + build}[which]
@@ -121,8 +117,10 @@ require_directory() {
 
 ADDING=""
 WORK=""
+CHECKING=""
 cleanup() {
   [ -z "$ADDING" ] || rm -f "$ADDING"
+  [ -z "$CHECKING" ] || rm -f "$CHECKING"
   [ -z "$WORK" ] || rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -158,23 +156,24 @@ cmd_add() {
   return $status
 }
 
-# remote_sha URL -> the SHA-256 of what the address returns; fails when no transfer succeeds.
+# remote_sha URL HEADERS -> the SHA-256 of what the address returns. Fails with 3 when the store
+# answers that it has no such file, and with 1 when no transfer succeeds.
 remote_sha() {
-  local url=$1 attempt got
+  local url=$1 headers=$2 attempt got
   for ((attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++)); do
-    # A transfer that stands still is a failed one, not one to wait for.
-    if got=$(curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 30 \
-      --speed-limit 1024 --speed-time 60 "$url" | sha256sum); then
+    : > "$headers"
+    if got=$("${CURL[@]}" -D "$headers" "$url" | sha256sum); then
       echo "${got%% *}"
       return 0
     fi
+    if says_absent "$headers"; then return 3; fi
     [ "$attempt" -eq "$FETCH_ATTEMPTS" ] || sleep $((attempt * 2))
   done
   return 1
 }
 
 cmd_check() {
-  local store=$1 which=${2:-public} list files sha names got failed=0 total=0 why of="public files of the lock"
+  local store=$1 which=${2:-public} list files sha names got failed=0 total=0 why of="public files of the lock" headers="" status
   [ "$which" = public ] || of="files of the lock, the build archives included,"
   case "$store" in
     https://*) store=${store%/} ;;
@@ -184,12 +183,16 @@ cmd_check() {
   list=$(lock_entries "$which") || exit 1
   # One line for every hash, with every name the lock gives it.
   files=$(one_per_hash <<< "$list")
+  case "$store" in https://*) headers=$(mktemp); CHECKING=$headers ;; esac
   while IFS=$'\t' read -r sha names; do
     total=$((total + 1))
     why=""
     case "$store" in
       https://*)
-        if ! got=$(remote_sha "$store/$sha" < /dev/null); then why="not answered"
+        status=0
+        got=$(remote_sha "$store/$sha" "$headers" < /dev/null) || status=$?
+        if [ "$status" -eq 3 ]; then why="missing"
+        elif [ "$status" -ne 0 ]; then why="not answered"
         elif [ "$got" != "$sha" ]; then why="wrong bytes"; fi ;;
       *)
         if [ ! -e "$store/$sha" ]; then why="missing"

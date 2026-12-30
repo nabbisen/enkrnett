@@ -47,7 +47,6 @@ REPORTS=$(ls "$IMAGES"/enkrnett-"$VERSION"-"$BASELINE"-*.build.json 2>/dev/null 
 [ -n "$REPORTS" ] || { echo "no images of $VERSION in $IMAGES (openwrt/build-image.sh PROFILE --apk ...)"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT/lock/packages" "$OUT/lock/patches"
 for r in $REPORTS; do
-  [ "$(json_value "$r" "['packages_from']")" = "the lock (openwrt/lock/packages)" ] || { echo "$(basename "$r"): built from the live feeds, not from the lock (ENK-BUILD-008); nothing assembled"; exit 1; }
   python3 -c "import json,sys; [print(i['file']) for i in json.load(open(sys.argv[1]))['images']]" "$r" | while read -r f; do cp "$IMAGES/$f" "$OUT/"; echo "  $f"; done
   base=$(basename "$r" .build.json)
   [ -f "$IMAGES/$base.manifest" ] && cp "$IMAGES/$base.manifest" "$OUT/"
@@ -91,6 +90,8 @@ for r in sorted(glob.glob(f"{out}/*.build.json")):
     twice = {None: "not compared", True: "identical", False: "**differs**"}[d.get("built_twice_identical")]
     for i in d["images"]:
         print(f"| `{d['profile']}` | `{i['file']}` | {i['size']:,} | `{i['sha256']}` | {twice} |")
+ways = sorted({json.load(open(r)).get("inputs_read", "not recorded") for r in glob.glob(f"{out}/*.build.json")})
+print(f"\nWhere the images' inputs were read, each file by its SHA-256: {'; '.join(ways)}.")
 print("\nThe daemon and the UI bundle are built twice on every CI run and compared (ENK-BUILD-009):")
 print("`.github/workflows/ci.yml`, jobs *mips* and *ui*.")
 EOF

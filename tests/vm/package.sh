@@ -6,28 +6,16 @@
 #
 #   tests/vm/package.sh VM_DIR [DAEMON]   DAEMON: a static x86_64-unknown-linux-musl enkrnettd
 set -euo pipefail
-ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+. "$(dirname "$0")/../../openwrt/lib.sh"
 VM=${1:?VM_DIR}
 DAEMON=${2:-$ROOT/target/x86_64-unknown-linux-musl/release/enkrnettd}
-LOCK="$ROOT/openwrt/lock/inputs.json"
-CACHE="${ENKRNETT_SDK_DIR_X86:-$ROOT/openwrt/.cache/x86_64}"
 OUT="$ROOT/openwrt/out/x86_64"
-lock() { python3 -c "import json,sys; d=json.load(open('$LOCK')); print(eval('d'+sys.argv[1]))" "$1"; }
 
 [ -f "$DAEMON" ] || { echo "build the daemon first: RUSTFLAGS='-C target-feature=+crt-static' cargo build --release -p enkrnettd --target x86_64-unknown-linux-musl"; exit 1; }
 [ -d "$ROOT/ui/dist" ] || { echo "build the UI first (ui/: npm run build)"; exit 1; }
 
-SDK_URL=$(lock "['openwrt']['targets']['x86/64']['sdk']['url']")
-SDK_SHA=$(lock "['openwrt']['targets']['x86/64']['sdk']['sha256']")
-mkdir -p "$CACHE" "$OUT"
-SDK_DIR=$(ls -d "$CACHE"/openwrt-sdk-* 2>/dev/null | head -1 || true)
-if [ -z "$SDK_DIR" ]; then
-  TAR="$CACHE/$(basename "$SDK_URL")"
-  [ -f "$TAR" ] || { echo "fetching SDK: $SDK_URL"; curl -fsSL -o "$TAR" "$SDK_URL"; }
-  echo "$SDK_SHA  $TAR" | sha256sum -c - || { echo "SDK checksum mismatch (ENK-BUILD-007)"; exit 1; }
-  tar -C "$CACHE" --zstd -xf "$TAR"
-  SDK_DIR=$(ls -d "$CACHE"/openwrt-sdk-* | head -1)
-fi
+mkdir -p "$OUT"
+SDK_DIR=$(sdk x86/64)
 echo "SDK: $SDK_DIR"
 
 PRE="$OUT/prebuilt"

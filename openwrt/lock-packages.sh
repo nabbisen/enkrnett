@@ -33,7 +33,7 @@ TARGET=$(json_value "$PF" "['target']")
 IB_PROFILE=$(json_value "$PF" "['image_builder_profile']")
 ARCH=$(json_value "$PF" "['package_arch']")
 RELEASE=$(lock_value "['openwrt']['release']")
-DOWNLOADS=$(lock_value "['openwrt']['downloads']")
+DOWNLOADS=$(lock_value "['openwrt']['read_from']")
 OUT="$ROOT/openwrt/lock/packages/$PROFILE.json"
 
 IB=$(image_builder "$TARGET")
@@ -66,10 +66,10 @@ done < "$IB/repositories.feeds"
 echo "## fetching and hashing"
 VERSION_INFO=$(curl -fsSL "$DOWNLOADS/targets/$TARGET/version.buildinfo")
 FEEDS_INFO=$(curl -fsSL "$DOWNLOADS/targets/$TARGET/feeds.buildinfo")
-MIRROR="$CACHE/mirror"
-python3 - "$MANIFEST" "$W" "$DOWNLOADS" "$MIRROR" "$OUT" "$PROFILE" "$TARGET" "$ARCH" "$RELEASE" "$IB_OWN" "$VERSION_INFO" "$FEEDS_INFO" "$(basename "$IB")" <<'EOF'
+FETCHED="$CACHE/fetched"
+python3 - "$MANIFEST" "$W" "$DOWNLOADS" "$FETCHED" "$OUT" "$PROFILE" "$TARGET" "$ARCH" "$RELEASE" "$IB_OWN" "$VERSION_INFO" "$FEEDS_INFO" "$(basename "$IB")" <<'EOF'
 import glob, hashlib, json, os, subprocess, sys
-manifest, w, downloads, mirror, out, profile, target, arch, release, ib_own, version_info, feeds_info, ib_name = sys.argv[1:]
+manifest, w, downloads, fetched, out, profile, target, arch, release, ib_own, version_info, feeds_info, ib_name = sys.argv[1:]
 own = {}
 for f in ib_own.split():
     # name-version.apk, the version starting at the first "-" followed by a digit
@@ -104,7 +104,7 @@ for line in open(manifest):
         continue
     rel = feed[len(downloads) + 1:] if feed.startswith(downloads + "/") else feed
     path = f"{rel}/{name}-{version}.apk"
-    dest = os.path.join(mirror, path)
+    dest = os.path.join(fetched, path)
     if not os.path.isfile(dest):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         subprocess.run(["curl", "-fsSL", "-o", dest + ".part", f"{downloads}/{path}"], check=True)
@@ -117,7 +117,7 @@ packages.sort(key=lambda p: p["name"])
 from_ib.sort(key=lambda p: p["name"])
 doc = {
     "format": 1,
-    "comment": "The OpenWrt packages the image of this profile installs (ENK-BUILD-007): version, path under openwrt.downloads of inputs.json, SHA-256. openwrt/build-image.sh fetches each by its path (from ENKRNETT_MIRROR when set, the project's pinned mirror of RFC 013 §6), checks the hash, and gives the Image Builder these files and no feed (ENK-BUILD-008). Written by openwrt/lock-packages.sh; the project's own package, enkrnett, is built from the lock's toolchain and is not listed.",
+    "comment": "The OpenWrt packages the image of this profile installs (ENK-BUILD-007): version, path under openwrt.downloads of inputs.json, SHA-256. openwrt/build-image.sh asks the input store for each by its hash and gives the Image Builder these files and no feed (ENK-BUILD-008). Written by openwrt/lock-packages.sh; the project's own package, enkrnett, is built from the lock's toolchain and is not listed.",
     "profile": profile,
     "target": target,
     "package_arch": arch,
