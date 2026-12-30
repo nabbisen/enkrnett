@@ -81,6 +81,7 @@ Handed to the architect as soon as it is measured, before the rest of the step.
 | Archives fetched for recipes of both trees; for recipes of the tree of the feed only | |
 | Packages the configuration selected that the lock does not name, for each tree and target | |
 | Files a recipe's download left beside its stated source: each with its entry, and held or not | |
+| Control characters other than the line feed in `SOURCE.md`, `source.md` and `INDEX.tsv` of the present lock (the tab of the index aside); notices whose line endings were written as the document's | |
 | The set against the handoff's expectation (archives, public files) | |
 | Was one of the six stops met? | |
 

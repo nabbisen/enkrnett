@@ -24,7 +24,8 @@ D-28 of the same day: a package that installs a file among the firmware files ne
 as one that states no licence does; four more notices (step 2a). And after the team's
 measurement of the same day, which showed a sentence of this package to be wrong: what a recipe
 fetches beside its own source is recorded and held only for a locked package; the hardening
-headers of the toolchain are part of the source (step 2a).
+headers of the toolchain are part of the source (step 2a). And before the first publication:
+what people read is plain text, whatever a file of somebody else holds (step 2a; step 4).
 **Size.** L, in six steps, with one hand-over in the middle that is not the team's.
 **Report.** [report-template.md](./report-template.md). **Accepted when.**
 [acceptance-qa-checklist.md](./acceptance-qa-checklist.md).
@@ -250,6 +251,22 @@ The tool refuses a lock with a profile that has no entry: an empty list is an an
 one is not. Whoever adds a profile reads its image recipe for what it takes out of the Image
 Builder's `staging_dir`, and the architect reads it again. A device's boot loader is where a
 file without a licence was found (RFC 018 §1.9).
+
+**What people read is plain text.** `SOURCE.md`, a release's `source.md` and `INDEX.tsv` are
+read by people, often in a terminal, and parts of them come from files the project did not
+write: a notice out of an archive, a name or a licence out of OpenWrt's index. A control
+character in such a text can hide or change what a terminal shows.
+
+| | |
+|---|---|
+| The documents | Rule 8 of [source-document.md](./source-document.md): line feeds only, no other control character, no format character of Unicode. A notice's line endings are written as the document's; the tool refuses everything else of that kind and names the line |
+| `INDEX.tsv` | The same, with the tab between its four fields and nowhere else. `index` refuses a file name or a place that holds a tab, a line ending or any other such character |
+| The notice files | Unchanged: byte for byte the archive's member, and checked against it as before. Only what is printed is plain |
+| Never | Taking such a character out without a word, a carriage return before a line feed in a notice excepted, which the document says of itself |
+
+Found before the first publication: the notice of `i915-firmware-dmc` ends its 39 lines with a
+carriage return and a line feed, as Intel's file does. Nothing else in the documents of the
+present lock is touched by the rule.
 
 **What a recipe fetches beside its own source.** OpenWrt's download of a recipe fetches the
 recipe's own source, which OpenWrt's metadata of the tree states for it. A few recipes fetch
@@ -528,6 +545,7 @@ After the push both workflows are green on `main`.
 | 3 | The build archives enter `inputs.json` by hand | They still do; `store.sh add` puts them into the same store directory, which is then a whole store |
 | 4 | — | A resolved package whose recipe directory is not under `feeds/base/` stops the relock, which names it. No locked file comes from another feed today; what `source.feeds` records for one is decided when one is wanted |
 | 5 | — | A resolved package that needs a notice (step 2a: it states no licence, or installs a file under `/lib/firmware`) and has none stops the relock, which names it |
+| 6 | — | A resolved package whose name, version, file name, recipe directory or licence holds a character outside the letters and digits of ASCII and `. _ ~ + / : -`, or outside those and the space in a licence, stops the relock, which names the package and the field. Every locked package is inside that set today. These fields are printed in the documents and the index; a person reads an unusual one before it is locked, and widens the set here if it is harmless |
 
 The order of a relock, written into `docs/src/contributors/releasing.md` §1 in the same
 commit: relock; the reading of what a new profile's image takes (`image-parts.json`); the

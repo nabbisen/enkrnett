@@ -24,6 +24,12 @@ store's address as the lock holds it, which is the first part of a file's addres
 "not found" by itself; it now gives addresses of files. Rule 3 is said of the project's own
 words: a notice is printed as it stands.
 
+**Added 2026-12-30, before the first publication.** One notice ends its lines with a carriage
+return and a line feed, as its file in the archive does, and the document printed them so: a
+text with two kinds of line ending, and with control characters that came from somebody else's
+file. Rule 8 is new, and one sentence of *Packages passed on under a notice* says what it does
+to a notice.
+
 **Changed 2026-12-30 by the owner's decision D-27.** A release of the store holds no Image
 Builder and no SDK. The opening says what the release holds. The paragraph on archives says
 that the archive OpenWrt's build fetches for a package is here, and that a recipe can name
@@ -50,6 +56,7 @@ hardening headers. One sentence of *Where the source is* says what it is doing t
 | 5 | The document is not made while a package that states no licence lacks its notice, or while a notice of `notices.json` lacks its file. It says which package |
 | 6 | A part whose table would be empty is left out with its heading, except *Packages passed on under a notice*: there the document says "None." |
 | 7 | "Release" alone is the release the document belongs to: the store's in `SOURCE.md`, Enkrnett's in `source.md`. Every other release is called by its name: "OpenWrt {release}", "release `{tag}` of the store" |
+| 8 | The document is plain text: UTF-8, every line ended by a line feed, and no other control character or format character of Unicode (general categories Cc, Cf, Zl, Zp). A notice's line endings are written as the document's, a carriage return with a line feed becoming a line feed; nothing else of a notice is changed, and its file beside the lock stays byte for byte the archive's. The tool does not take such a character out: it refuses to write the document and names the line. What is printed comes from other people's files, and a person reads an unusual one first |
 
 ## `SOURCE.md`, in a release of the store
 
@@ -140,7 +147,8 @@ Its source is here, like that of every package.
 ## Packages passed on under a notice
 
 Each of these packages is passed on under the notice printed with it. The notice is given in
-full, as it stands in the source archive named with it.
+full, as it stands in the source archive named with it. Its line endings are written as those
+of this document.
 
 ### {package}
 
@@ -209,5 +217,6 @@ under *Carried patches*."} This document says where the source of each is.
 | Given | Refused |
 |---|---|
 | The lock directory, with `source.json`, `image-parts.json` and the notices | A package lock without `origin` or `read_on`; a missing `source.json`; a tree the package locks name that `source.json` lacks; an archive of `source.json` that names no recipe it was fetched for; a profile without an entry in `image-parts.json` |
+| Whatever the lock and the notices give to be printed | A document that would hold a control character other than the line feed, or a format character of Unicode, after the line endings of the notices are written as the document's (rule 8). The refusal names the line |
 | For the store: the release's tag | A package whose `license` is `null` and that has no notice; a notice without `reason`, or with a word that is none of the three |
 | For a release of Enkrnett: the version, and the store's address from the lock | A lock that names no store. A lock directory without `patches/`: an assembled release has one, empty when nothing is carried, and without it the document would say that nothing of OpenWrt's is changed |
