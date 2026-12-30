@@ -3,7 +3,7 @@
 **Entry point.** [The folder's README](../README.md) ·
 **Belongs to.** [implementation-handoff.md](./implementation-handoff.md), step 2a ·
 **Design.** [RFC 018](../../../proposed/018-amendments-from-implementation.md) §1.9, *What the
-project passes on* and *The source* (owner, D-26 and D-27).
+project passes on* and *The source* (owner, D-26, D-27 and D-28).
 
 The fixed words of the two documents that say where the source is: `SOURCE.md` in a release of
 the input store, and `source.md` beside the images of a release of Enkrnett. One function makes
@@ -30,6 +30,12 @@ that the archive OpenWrt's build fetches for a package is here, and that a recip
 others. The part on the Image Builders and SDKs became the part on what an image takes out of
 the Image Builder. `source.md` names the kernel, and says where the two archives are named.
 
+**Changed 2026-12-30 by the owner's decision D-28.** A package needs a notice when it states no
+licence, and also when it installs a file among the firmware files. The part *Packages that
+state no licence* is now *Packages passed on under a notice*, and says of each why it is there.
+The table of every package points to it. And one sentence above that table of `SOURCE.md` says
+which rows are no files of the release.
+
 ## Rules for both
 
 | # | Rule |
@@ -38,8 +44,8 @@ the Image Builder. `source.md` names the kernel, and says where the two archives
 | 2 | One spelling: "licence". The GNU licences are called by their own names where they are named at all |
 | 3 | The project's own words do not contain "offer", "on request", a number of years, a medium or a shipment. A notice is printed as it stands, whatever its words: this rule is not applied to it |
 | 4 | Every address is written out in full, and is one that answers: the address of a file or of a page. The store's address as the lock holds it is the first part of a file's address and is never written alone. "The project" has an address the first time it is named |
-| 5 | The document is not made while a package that states no licence lacks its notice. It says which package |
-| 6 | A part whose table would be empty is left out with its heading, except *Packages that state no licence*: there the document says "None." |
+| 5 | The document is not made while a package that states no licence lacks its notice, or while a notice of `notices.json` lacks its file. It says which package |
+| 6 | A part whose table would be empty is left out with its heading, except *Packages passed on under a notice*: there the document says "None." |
 | 7 | "Release" alone is the release the document belongs to: the store's in `SOURCE.md`, Enkrnett's in `source.md`. Every other release is called by its name: "OpenWrt {release}", "release `{tag}` of the store" |
 
 ## `SOURCE.md`, in a release of the store
@@ -102,9 +108,13 @@ without a change of its version would not have been noticed.
 
 ## Every package
 
+The packages {names of the packages inside the Image Builder, each in backticks} are in this
+table for their source. They are not files of this release: an image takes them out of
+OpenWrt's Image Builder, as the next part says.
+
 | Package | Version | Recipe directory | Licence, as the package states it | Built at |
 |---|---|---|---|---|
-| {name} | `{version}` | `{origin}` | {licence, or "Not stated: see below"} | {"The tree of OpenWrt {release}" or "The tree of the feed, or an earlier revision"} |
+| {name} | `{version}` | `{origin}` | {licence; or "Not stated: see the notice below"; or, for a package with a notice that states one, the licence and "; see also the notice below"} | {"The tree of OpenWrt {release}" or "The tree of the feed, or an earlier revision"} |
 
 ## What an image takes out of OpenWrt's Image Builder
 
@@ -122,12 +132,18 @@ Its source is here, like that of every package.
 | The package `{name}` `{version}` | `{origin}` | As for every package: the table above |
 | In an image of `{profile}`: {what} | `{recipe}` | The tree of OpenWrt {release}, and the archive that OpenWrt's build fetches for this recipe |
 
-## Packages that state no licence
+## Packages passed on under a notice
 
 Each of these packages is passed on under the notice printed with it. The notice is given in
 full, as it stands in the source archive named with it.
 
 ### {package}
+
+{One sentence, by the notice's `reason`. `states-none`: "This package states no licence."
+`firmware`: "This package states the licence of its driver, {licence}. The firmware in it has
+conditions of its own, which are these. The archive holds that firmware in binary form only."
+`as-stated`: "This package installs a file among the firmware files. The file is under the
+licence the package states, {licence}, which is this."}
 
 From `{member}` in `{archive file name}` (SHA-256 `{sha256}`):
 
@@ -145,13 +161,14 @@ project: https://github.com/nabbisen/enkrnett/issues. Nothing private is needed 
 
 The title, the opening and *Where the source is* are its own. *How exact this is*, *Every
 package* (the packages of the released images only), *What an image takes out of OpenWrt's
-Image Builder* (the rows of the released images only), *Packages that state no licence* and the
-last part are as above, with these changes. The parts *Carried patches* and *Enkrnett* stay as
+Image Builder* (the rows of the released images only), *Packages passed on under a notice* and
+the last part are as above, with these changes. The parts *Carried patches* and *Enkrnett* stay as
 they are today, without the sentence of the offer.
 
 | `SOURCE.md` says | `source.md` says |
 |---|---|
 | "When this release was made" | "When release `{tag}` of the store was made" |
+| The sentence above the table of every package | Nothing: the images contain those packages |
 | "Those archives are not in this release: Enkrnett does not pass them on." | "Those archives are not in the store: Enkrnett does not pass them on." |
 | "None of it is a file of this release. Its source is here, like that of every package." | "Its source is in the store, like that of every package." |
 
@@ -187,5 +204,5 @@ under *Carried patches*."} This document says where the source of each is.
 | Given | Refused |
 |---|---|
 | The lock directory, with `source.json`, `image-parts.json` and the notices | A package lock without `origin` or `read_on`; a missing `source.json`; a tree the package locks name that `source.json` lacks; an archive of `source.json` that names no recipe it was fetched for; a profile without an entry in `image-parts.json` |
-| For the store: the release's tag | A package whose `license` is `null` and that has no notice |
+| For the store: the release's tag | A package whose `license` is `null` and that has no notice; a notice without `reason`, or with a word that is none of the three |
 | For a release of Enkrnett: the version, and the store's address from the lock | A lock that names no store. A lock directory without `patches/`: an assembled release has one, empty when nothing is carried, and without it the document would say that nothing of OpenWrt's is changed |

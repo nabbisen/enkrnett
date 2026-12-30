@@ -76,9 +76,8 @@ the revisions `SOURCE.md` names, OpenWrt's record of each build's configuration,
 archives of original source that OpenWrt's build fetches for these packages and for the kernel
 of an image. `SOURCE.md` says which file is which and how exactly the trees match the files.
 
-A few packages are firmware, which its makers publish in binary form only. For those the
-archive holds the firmware as its maker published it, and `SOURCE.md` prints the notice under
-which each is passed on.
+A few packages are firmware, or carry firmware. The archive of such a package holds the
+firmware in binary form only, and `SOURCE.md` prints the notice under which each is passed on.
 
 If a file is missing, or is not what `SOURCE.md` says it is, tell the Enkrnett project:
 https://github.com/nabbisen/enkrnett/issues.

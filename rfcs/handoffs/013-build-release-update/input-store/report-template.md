@@ -103,7 +103,14 @@ The tree archives.
 
 The notices.
 
-| Package | Archive (file name, SHA-256) | Files in it | The lines of `WHENCE` that were followed |
+| Package | `reason` | Archive (file name, SHA-256) | Files in it | The lines of `WHENCE` that were followed, where the archive has that file |
+|---|---|---|---|---|
+| | | | | |
+
+Every locked package that installs a file or a link under `/lib/firmware`, as the tool found
+them.
+
+| Package | Profile | Files there | Has a notice |
 |---|---|---|---|
 | | | | |
 

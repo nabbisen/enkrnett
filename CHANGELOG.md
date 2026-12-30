@@ -29,6 +29,9 @@ Towards 0.3.1, *Maintenance* (ROADMAP). No code has changed since 0.3.0.
   OpenWrt packages and exactly their source. OpenWrt's Image Builder and SDK are tools of the
   build, read from OpenWrt under the lock's SHA-256 and kept in the store's offline place only
   (owner, 2026-12-30; RFC 018 §1.9, ENK-BUILD-008, -013, -014, -015 and -016).
+- A package that installs a file among the firmware files is locked only with its notice, as
+  one that states no licence is: three drivers of the two device images carry their maker's
+  firmware under conditions of its own (owner, 2026-12-30; RFC 018 §1.9, ENK-BUILD-016).
 
 ## 0.3.0 (2026-11-27)
 

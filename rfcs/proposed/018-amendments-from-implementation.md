@@ -3,7 +3,7 @@
 **Status.** Proposed
 **Tracks.** The deviations recorded by releases 0.1.0 to 0.3.0 and by the design documents, and
 the review of the project at 0.3.0 (2026-12-28). Owner's decisions D-21 and D-22 of that date,
-and D-25 and D-26 of 2026-12-29, and D-27 of 2026-12-30.
+and D-25 and D-26 of 2026-12-29, and D-27 and D-28 of 2026-12-30.
 **Touches.** RFC 002, 003, 004, 005, 010, 011, 012, 013, 014, 015, 017. Specification chapters
 2, 5, 6, 8, 9, 11 and 14, and the requirement tables. Identifiers keep their numbers; new
 requirements continue each area's numbering.
@@ -47,7 +47,7 @@ start.
 | 9 | The reasons of a failed update (RFC 015) | One more: `install_failed` | **Accept.** §1.7 |
 | 10 | The daemon verifies the image (ENK-UPD-003) | The root side verifies it a second time from a copy the daemon cannot reach | **Accept**; RFC 019 extends it |
 | 11 | What a device profile declares (ENK-TIER-002) | Also an `update` block: the free memory an installation needs and how long it takes | **Accept.** §1.8 |
-| 12 | Packages come from the project's pinned mirror (ENK-BUILD-008) | They are read from OpenWrt's download tree by the path and hash the lock names | **Revert, and designed again.** The download tree moved under the lock in 2026-12; a mirror cannot be built of a tree that moves. An input store addressed by hash, for the packages and their source; OpenWrt's Image Builder and SDK are read from OpenWrt by hash and are not passed on (owner, D-25, D-26 and D-27). §1.9 |
+| 12 | Packages come from the project's pinned mirror (ENK-BUILD-008) | They are read from OpenWrt's download tree by the path and hash the lock names | **Revert, and designed again.** The download tree moved under the lock in 2026-12; a mirror cannot be built of a tree that moves. An input store addressed by hash, for the packages and their source; OpenWrt's Image Builder and SDK are read from OpenWrt by hash and are not passed on (owner, D-25 to D-28). §1.9 |
 | 13 | One guide in every language of the UI (ENK-INST-001) | English only; Japanese is a future plan (owner, 2026-11-27) | **Accept.** §1.10 |
 | 14 | The setup network's name ends with four characters of the label address (ENK-OWN-004) | The name is `Enkrnett Setup XXXX` | **Accept**, with §2.6 |
 | 15 | The Japanese sentence of `update.failed.wrong_baseline` (RFC 017 §5.6) | Corrected in the catalogue: the RFC's sentence used a word its own list forbids | **Accept.** §1.11 |
@@ -138,7 +138,7 @@ nothing changed.
 **ENK-TIER-002** gains: *…and, for updates, the free memory an installation needs and the time
 it takes on that device.*
 
-### 1.9 Where a build's files come from (row 12): reverted, and designed again (owner, D-25, D-26 and D-27)
+### 1.9 Where a build's files come from (row 12): reverted, and designed again (owner, D-25 to D-28)
 
 **What was found.** The deviation assumed that a release's download tree stands still. It does
 not, and not by accident: the package directories under `releases/25.12.5/`, under
@@ -263,13 +263,28 @@ the second tree with the version of the locked file, and stops when they differ;
 source of that package then is gets decided with the package at hand. A recipe that was changed
 without a change of its version is not seen this way. The document says so, in those words.
 
-*A package that states no licence.* Three packages of the test VM's image are firmware and
-state none. Each may be passed on only with a notice that accompanies it. For such a package
-the repository holds the notice, word for word as it stands in the source archive the package
-was built from (`openwrt/lock/notices/`), with the archive and the file it was read from. A
-person writes it, having read the conditions; no tool judges a licence, and a package that may
-not be passed on is not locked. The document prints every notice in full and is not made while
-one is missing. The relock stops at a package that states no licence and has no notice.
+*A package that needs a notice (owner, D-26 and D-28).* Three packages of the test VM's image
+are firmware and state no licence. Each may be passed on only with a notice that accompanies
+it. For such a package the repository holds the notice, word for word as it stands in the
+source archive the package was built from (`openwrt/lock/notices/`), with the archive and the
+file it was read from. A person writes it, having read the conditions; no tool judges a
+licence, and a package that may not be passed on is not locked. The document prints every
+notice in full and is not made while one is missing.
+
+That rule asked what a package states, and so it did not reach three packages of the two device
+images: drivers that state their own licence and carry the maker's firmware, which has other
+conditions and exists in binary form only. They were found when every package file was opened
+(2026-12-30), before anything was published. The rule is therefore put where a tool can find
+its case without judging anything.
+
+| A package needs a notice when | Found by |
+|---|---|
+| It states no licence | The lock: the field is empty |
+| It installs a file among the firmware files (`/lib/firmware`), whatever licence it states | The package's own list of files |
+
+The second line has no exception. A package whose file there is under the licence it states has
+that licence as its notice, printed like the others: the database of radio rules is one. The
+relock stops at a package of either kind that has no notice, and names it.
 
 *The document.* `SOURCE.md` in a release of the store, and `source.md` beside the images of a
 release of Enkrnett, made by one function from the lock and the record. It says what the files
@@ -299,7 +314,7 @@ archives, then run with OpenWrt's download host unreachable, and fail when it an
 hashes, the signatures, and a document that says where the source of every program in the
 images is. The document shall be made from what each locked package states of itself (name,
 version, the directory of its recipe, licence) and from the record of the source files. It
-shall print in full the notice of every package that states no licence, and shall not be made
+shall print in full the notice of every package that is locked with one, and shall not be made
 while one is missing. It shall promise nothing that is still to be done. The same document
 shall be published with the input store, from its first file.* *Verification:* release
 checklist; the store.
@@ -328,8 +343,8 @@ tree at each revision the lock names, OpenWrt's record of the build configuratio
 target, and every archive that OpenWrt's build fetches for the recipe of a locked package, for
 the kernel, and for whatever else an image takes out of the Image Builder, each under its
 SHA-256. It shall hold no archive that is the source of none of these. The source shall be
-public with the store's first file. A package that states no licence shall be locked only with
-its notice in the repository.*
+public with the store's first file. A package that states no licence, or that installs a file
+among the firmware files, shall be locked only with its notice in the repository.*
 *Verification:* the store's check; inspection.
 
 **One build is not yet under ENK-BUILD-008.** The image of the test VM is assembled from the
@@ -570,7 +585,7 @@ but ENK-MGMT-008, which waits for measurement M-1 and is deferred by the owner.
 - Three work packages may start: `018 / corrections` (§1.4, §1.7, §2), `011 / transactions`
   (§1.6 step 1) and, behind RFC 019 and 020, `002 / separation`.
 - Package `013 / input-store` (§1.9) is already under way when this RFC is read: it repairs the
-  trunk and rests on the owner's decisions D-25, D-26 and D-27.
+  trunk and rests on the owner's decisions D-25 to D-28.
 - The project makes no written offer of source. It holds the source of every file it
   distributes, and says where.
 - The API changes in three places before anyone outside depends on it: `validating` goes,

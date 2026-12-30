@@ -1,8 +1,8 @@
 # Work package 013 / input-store — implementation handoff
 
 **RFC.** [`013-build-release-update`](../../../accepted/013-build-release-update.md),
-ENK-BUILD-008; the design is the owner's decisions D-25 and D-26 of 2026-12-29 and D-27 of
-2026-12-30, written down in [RFC 018](../../../proposed/018-amendments-from-implementation.md) §1.9. Read §1.9 first:
+ENK-BUILD-008; the design is the owner's decisions D-25 and D-26 of 2026-12-29 and D-27 and
+D-28 of 2026-12-30, written down in [RFC 018](../../../proposed/018-amendments-from-implementation.md) §1.9. Read §1.9 first:
 this package says how, that section says what and why.
 **For release.** 0.3.1. It is the first package of all: it repairs the trunk.
 **Written against.** Commit `cd1089f` for code (no code or test has changed since). Line numbers
@@ -19,7 +19,9 @@ source set: the public store holds the packages and their source, and not OpenWr
 Builder and SDK. Changed by it: the table of section 1 and the three kinds of file below it;
 what `check`, `index` and `publish` cover, and the source tool, which fetches for the locked
 packages only (step 2a, built again, measured first); how a build reads the two archives
-(step 3); the checks of steps 4 and 5. Steps 1 and 2 stand as they were accepted.
+(step 3); the checks of steps 4 and 5. Steps 1 and 2 stand as they were accepted. And after
+D-28 of the same day: a package that installs a file among the firmware files needs a notice
+as one that states no licence does; four more notices (step 2a).
 **Size.** L, in six steps, with one hand-over in the middle that is not the team's.
 **Report.** [report-template.md](./report-template.md). **Accepted when.**
 [acceptance-qa-checklist.md](./acceptance-qa-checklist.md).
@@ -287,7 +289,7 @@ places its recipes name (ENK-BUILD-014).
 | 2 | **The targets' records.** Fetches the three files of each target from the release's download tree and checks `version.buildinfo` against the lock |
 | 3 | **The configuration.** In each tree, unpacked, for each target: a configuration made by the tool, which selects the target, the lock's profiles of that target and the packages the lock names for them, and no other package. After OpenWrt's own completion of it, the tool compares what is selected with the lock, and stops at a package the lock does not name. It is **not** OpenWrt's `config.buildinfo`: that one selects every package there is, and under it a recipe fetches archives for packages the lock does not hold. `config.buildinfo` stays in the record, as how OpenWrt built the files |
 | 4 | **The archives.** For each recipe of the table *What the source is of*: for a package of the feed, first the comparison of versions, in the form the package file carries, as OpenWrt's own metadata of the tree gives it; then OpenWrt's own download of that one recipe, into a download directory that is empty before it, with its exit status checked. Every file it leaves is a source archive of that recipe, and the record says so. There is no download of everything. A few programs of the host are compiled first (`flock`, `zstd` and what they need, and what the configuration step builds); nothing for a target |
-| 5 | **The notices.** For every entry of `notices.json` (below): the archive it names is in the record, and the notice file is byte for byte the named files of that archive. Stops otherwise |
+| 5 | **The notices.** For every locked package that needs a notice (below): it has an entry in `notices.json`. For every entry: the archive it names is in the record, and the notice file is byte for byte the named files of that archive. Stops otherwise, naming the package |
 | 6 | Adds every file to the store directory with `store.sh add` and writes `source.json`. A second run over the same lock writes the same file |
 
 The first tool ran OpenWrt's download of everything, and the team found that it joins four
@@ -303,17 +305,37 @@ recipe names it; take what the download leaves.
 OpenWrt's build checks each archive against the SHA-256 of its recipe as it fetches. Do not
 replace that check by one of your own, and do not fetch an archive in any other way.
 
-**The notices.** A package that states no licence is passed on under a notice, and the notice
-has to go with it.
+**The notices.** Some packages are passed on under a notice, and the notice has to go with
+them (RFC 018 §1.9, owner's decisions D-26 and D-28).
 
 | | |
 |---|---|
+| Which packages | One that states no licence (`license` is `null`). One that installs a file or a link under `/lib/firmware`, whatever licence it states: read from the package file's own list, with the `apk` of the pinned Image Builder, as `origin` was read in step 2. A directory there alone is not a file. No other case, and no exception to these two |
+| Who finds them | The tool of this step and the relock (step 4), each by itself. Neither judges anything: it stops at a package that needs a notice and has none, and names it |
 | The text | `openwrt/lock/notices/<package>.txt`: the notice, word for word, as it stands in the source archive the package was built from. Nothing added, nothing left out |
-| Where it was read | `openwrt/lock/notices.json`: for each package the `archive` (its SHA-256, as in `source.json`), the `members` (the files in it that the text is, in order), and `read_on`, the day of the decision |
+| Where it was read | `openwrt/lock/notices.json`: for each package the `archive` (its SHA-256, as in `source.json`), the `members` (the files in it that the text is, in order), `read_on`, the day of the decision, and `reason`, one of the three words below |
 | Who decides | The owner, on the architect's reading of the conditions: that the package may be passed on, and which files of the archive are its notice. No tool decides either, and neither does the team |
 | Who writes | The team, from that decision: the named files are taken out of the archive by a command, unchanged, and `notices.json` is written from the decision. The tool then compares them byte for byte, so nothing rests on the copying |
 | When the answer is no | The package is not to be in the lock. Stop and report |
-| Today | Three: `bnx2-firmware`, `i915-firmware-dmc`, `r8169-firmware`, of the collection `linux-firmware` in the version the lock names. Its file `WHENCE` says which licence file belongs to which firmware file. The report quotes the lines of `WHENCE` that were followed |
+| Today | Seven, in the table below |
+
+| Package | Image | `reason` | The notice | Decided |
+|---|---|---|---|---|
+| `bnx2-firmware`, `i915-firmware-dmc`, `r8169-firmware` | x86 | `states-none` | Of the collection `linux-firmware` in the version the lock names. Its file `WHENCE` says which licence file belongs to which firmware file; the report quotes the lines that were followed | 2026-12-29 |
+| `kmod-mt7615-firmware` | WRC-1167GST2 | `firmware` | `firmware/LICENSE` of the archive `mt76-2026.03.19~39c960c3.tar.zst` (SHA-256 `7a9f8ea21eee5324e6638ace627dd305b3650ae6ca86109317d9ee83702140eb`); the file's own SHA-256 is `77c0eb6b7915fdb17b328c1eff3d2074bff2025e88603ac59e01ffc07ba0b541` | 2026-12-30 |
+| `kmod-mt7603`, `kmod-mt76x2-common` | WCR-1166DS | `firmware` | The same file. Each package has its own copy under its own name | 2026-12-30 |
+| `wireless-regdb` | All three | `as-stated` | `LICENSE` of the archive `wireless-regdb-2026.09.03.tar.xz` (SHA-256 `b22e0901227b820cd1c280abe681a15b773a5103a5e10dc442e94ebb34cbf58d`); the file's own SHA-256 is `678b0df753c86198fc496d1f1033429bbd57f101472132ee7eaaf9f5e0a7fae1` | 2026-12-30 |
+
+| `reason` | Means | The document says |
+|---|---|---|
+| `states-none` | The package states no licence | See the fixed words |
+| `firmware` | The package states a licence, its driver's, and carries firmware that has conditions of its own | The same |
+| `as-stated` | The file among the firmware files is under the licence the package states; the notice is that licence | The same |
+
+The archive of each new notice has to be in the record of the source, or the tool stops: both
+are the source of locked packages, so the measurement will show them. If the set that is
+measured differs in a package that installs under `/lib/firmware` from the seven named here,
+stop and report: the architect opened the package files of the present lock and found these.
 
 **The document.** [source-document.md](./source-document.md) has its fixed words, for the store
 and for a release. `SOURCE-OFFER.md` becomes `SOURCE.md`; a release's `source-offer.md` becomes
@@ -333,7 +355,9 @@ public files and refuses more than 998, or a file of 2 GiB or more, saying which
 It keeps the pace and tries a failed upload again, as rows 6 and 7 of its table in step 2 say.
 
 **Tests,** under `tests/build/`, without a network: the document from a lock with a record and
-a notice; the refusal without the notice, naming the package; the refusal when the notice file
+a notice; the refusal without the notice, naming the package, for a package that states no
+licence and for one that states one and installs a file under `/lib/firmware`; no refusal for a
+package with only a directory there; the refusal when the notice file
 differs from the archive's member by one byte; the refusal of `publish` at the limit; `check`
 failing on a missing source file as on a missing package, and passing without a build archive;
 `check --whole` failing without one; `publish` of a lock that names a build archive, after
@@ -470,7 +494,7 @@ After the push both workflows are green on `main`.
 | 2 | The `source` block is the target's `version.buildinfo` and `feeds.buildinfo` | The record of step 2, read from the packages. `read_on` is the UTC day of the run; `feed_revision_not_later_than` is the head of the branch as the run reads it from OpenWrt's repository |
 | 3 | The build archives enter `inputs.json` by hand | They still do; `store.sh add` puts them into the same store directory, which is then a whole store |
 | 4 | — | A resolved package whose recipe directory is not under `feeds/base/` stops the relock, which names it. No locked file comes from another feed today; what `source.feeds` records for one is decided when one is wanted |
-| 5 | — | A resolved package that states no licence and has no notice (step 2a) stops the relock, which names it |
+| 5 | — | A resolved package that needs a notice (step 2a: it states no licence, or installs a file under `/lib/firmware`) and has none stops the relock, which names it |
 
 The order of a relock, written into `docs/src/contributors/releasing.md` §1 in the same
 commit: relock; the reading of what a new profile's image takes (`image-parts.json`); the
