@@ -1,16 +1,20 @@
 #!/bin/bash
-# The source of what the input store holds (RFC 018 §1.9, The source; ENK-BUILD-016): OpenWrt's
-# source tree at the two revisions the package locks name, OpenWrt's record of each target's build,
-# and every source archive that OpenWrt's own `make download` fetches. A person runs it, after the
-# relock; no build and no workflow does. With the relock it is all that reads OpenWrt.
+# The source of what the project passes on (RFC 018 §1.9; ENK-BUILD-016): OpenWrt's source tree
+# at the two revisions the package locks name, OpenWrt's record of each target's build, and the
+# source archives that OpenWrt's own download of one recipe leaves, for every recipe of a locked
+# package, of the kernel, of the compiler and the C library, and of what an image takes out of the
+# Image Builder (openwrt/lock/image-parts.json). A person runs it, after the relock; no build and
+# no workflow does. With the relock it is all that reads OpenWrt.
 #
 #   openwrt/lock-source.sh STORE-DIR
 #
-# Adds every file to STORE-DIR and writes openwrt/lock/source.json. A second run over the same lock
-# writes the same file. It stops, writing no record, when a locked package of the feed has another
-# version in its tree, when an archive's SHA-256 is named by no recipe, when a target's record names
-# another revision than the lock, when a notice is missing or is not its archive's text, or when the
-# files would not fit one release of the store.
+# STORE-DIR holds the lock's packages: what each installs is read from it. The tool adds every
+# source file to it and writes openwrt/lock/source.json. A second run over the same lock writes the
+# same file. It stops, writing no record, when a locked package of the feed has another version in
+# its tree, when the configuration selects other packages than the lock's, when a recipe gives no
+# SHA-256 for an archive its download left, when a target's record names another revision than the
+# lock, when a notice is missing or is not its archive's text, or when the files would not fit one
+# release of the store.
 #
 # It works in openwrt/.cache/source. The repository it fetches into is kept there; the trees and
 # the downloads are made anew in every run, so that every archive is fetched, and checked against
@@ -34,7 +38,7 @@ export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 
 mkdir -p "$STORE"
 STORE=$(cd "$STORE" && pwd)
-rm -rf "$WORK/release" "$WORK/bound" "$WORK/records" "$WORK/home" "$WORK/trees" "$WORK/log"
+rm -rf "$WORK/release" "$WORK/bound" "$WORK/records" "$WORK/home" "$WORK/trees" "$WORK/log" "$WORK/files"
 mkdir -p "$WORK/release" "$WORK/bound" "$WORK/records" "$WORK/home" "$WORK/trees" "$WORK/log"
 
 # ----- what the lock says -----------------------------------------------------------------------
@@ -45,7 +49,19 @@ TARGET_REVISION=$(fact target_revision)
 BOUND=$(fact feed_revision_not_later_than)
 DOWNLOADS=$(lock_value "['openwrt']['downloads']")
 targets=$(record targets "$LOCK_DIR")
-record noticed "$LOCK_DIR"
+
+# ----- the notices that are needed --------------------------------------------------------------
+# A package needs one when it states no licence, or installs a file under /lib/firmware: the second
+# is read from each package file's own list, with the apk of the pinned Image Builder. Neither is a
+# judgment, and both are asked before the long part.
+echo "## the packages that need a notice"
+: > "$WORK/firmware.tsv"
+for target in $targets; do
+  ib=$(image_builder "$target") || stop "the Image Builder of $target cannot be had"
+  record firmware "$LOCK_DIR" "$STORE" "$target" "$ib/staging_dir/host/bin/apk" "$ib/packages" >> "$WORK/firmware.tsv"
+done
+record noticed "$LOCK_DIR" "$WORK/firmware.tsv"
+echo "  $(cut -f1 "$WORK/firmware.tsv" | sort -u | wc -l) packages install a file under /lib/firmware; each has its notice"
 
 # ----- the targets' records ---------------------------------------------------------------------
 echo "## OpenWrt's record of each target's build"
@@ -91,10 +107,6 @@ tree() {
   sha=$(sha256sum < "$WORK/trees/$file")
   printf '%s\t%s\t%s\n' "$commit" "$file" "${sha%% *}" >> "$WORK/trees.tsv"
   tar -xf "$WORK/trees/$file" -C "$dir" --no-same-owner
-  # "A recipe names this SHA-256", as this tool and its record say it, means that the number stands
-  # somewhere in the tree. Every such number of the tree is listed.
-  # git grep ends with 1 when it finds nothing: then the list is empty, and every archive unnamed.
-  { git -C "$GIT" grep -hoIE '[0-9a-f]{64}' "$commit" || [ $? -eq 1 ]; } | LC_ALL=C sort -u > "$WORK/named-$commit"
   echo "  $file  ${sha%% *}"
 }
 : > "$WORK/trees.tsv"
@@ -118,14 +130,8 @@ run() {
   shift
   openwrt_make "$@" >> "$log" 2>&1 || { tail -n 30 "$log" >&2; stop "make failed; the whole output is in $log"; }
 }
-# configure TREE TARGET: OpenWrt's own configuration of its build for the target. Packages of
-# other feeds than base fall away: those feeds are not there.
-configure() {
-  cp "$WORK/records/$(target_dir "$2")/config.buildinfo" "$1/.config"
-  run "$(basename "$(dirname "$1")")-$(target_dir "$2").log" "$1" defconfig
-}
 # download LOG TREE TARGET: makes a download target, three times before it gives up: a mirror that
-# fails for a moment does not end a run of hours, and what has arrived is kept.
+# fails for a moment does not end a run of hours.
 download() {
   local attempt
   for attempt in 1 2; do
@@ -133,48 +139,72 @@ download() {
   done
   run "$1" "$2" "$3" -j8 V=s
 }
+# configure LOG TREE TARGET: the tool's own configuration, completed by OpenWrt: the target, the
+# lock's profiles of it, the packages the lock names for them and no other. Not OpenWrt's
+# config.buildinfo, which selects every package there is: under it a recipe fetches archives for
+# packages the lock does not hold.
+configure() {
+  local info="$2/tmp/.packageinfo"
+  record config "$LOCK_DIR" "$ROOT/openwrt/profiles" "$3" "$info" > "$2/.config"
+  run "$1" "$2" defconfig
+  record selected "$LOCK_DIR" "$3" "$info" "$2/.config" || exit 1
+}
 
-# The versions first: they cost a scan, the downloads an hour.
+# The versions first: they cost a scan, the downloads much more.
 echo "## the feed's packages against the recipes of $BOUND"
 run bound-metadata.log "$BOUND_TREE" prepare-tmpinfo
 record versions "$LOCK_DIR" "$BOUND_TREE/tmp/.packageinfo" > "$WORK/versions.tsv" || { grep -w NO "$WORK/versions.tsv" >&2; exit 1; }
 echo "  $(wc -l < "$WORK/versions.tsv") packages, each with the locked version"
+run release-metadata.log "$RELEASE_TREE" prepare-tmpinfo
 
-echo "## the source archives of the point release"
-for target in $targets; do
-  configure "$RELEASE_TREE" "$target"
-  log="release-$(target_dir "$target").log"
-  download "$log" "$RELEASE_TREE" download
-  # `make download` ends with the status of the last of its four steps alone, so a fetch that failed
-  # in another goes unseen. Each step again, by itself: it fetches only what is still missing.
-  for step in tools toolchain package target; do
-    download "$log" "$RELEASE_TREE" "$step/download"
+# Every recipe by itself, into an empty download directory: what it leaves there is its source.
+echo "## the source archives, one recipe at a time"
+: > "$WORK/fetched.tsv"
+mkdir -p "$WORK/files"
+for of in release feed; do
+  case $of in
+    release) tree=$RELEASE_TREE commit=$RELEASE_COMMIT ;;
+    feed) tree=$BOUND_TREE commit=$BOUND ;;
+  esac
+  for target in $targets; do
+    recipes=$(record recipes "$LOCK_DIR" "$target" "$of")
+    [ -n "$recipes" ] || continue
+    log="$of-$(target_dir "$target").log"
+    configure "$log" "$tree" "$target"
+    # What a download packs a checkout of a repository with, built for the host.
+    run "$log" "$tree" tools/flock/compile tools/zstd/compile -j8
+    while IFS=$'\t' read -r path recipe; do
+      rm -rf "$tree/dl"
+      mkdir "$tree/dl"
+      echo "=== $path/download" >> "$WORK/log/$log"
+      download "$log" "$tree" "$path/download"
+      # The compiler's recipes share the files of the directory above them.
+      where=$path
+      [[ "$path" != toolchain/gcc/* ]] || where=toolchain/gcc
+      for file in "$tree"/dl/*; do
+        [ -e "$file" ] || continue
+        [ -f "$file" ] && [ ! -L "$file" ] || stop "$recipe: its download left ${file##*/}, which is not a file"
+        sha=$(sha256sum < "$file")
+        sha=${sha%% *}
+        git -C "$GIT" grep -qIF "$sha" "$commit" -- "$where" ||
+          stop "${file##*/} ($sha): the recipe it was fetched for, $recipe of $commit, gives no such SHA-256"
+        printf '%s\t%s\t%s\t%s\n' "$commit" "$recipe" "${file##*/}" "$sha" >> "$WORK/fetched.tsv"
+        mkdir -p "$WORK/files/$sha"
+        mv -f "$file" "$WORK/files/$sha/"
+      done
+    done <<< "$recipes"
+    echo "    $(cut -f4 "$WORK/fetched.tsv" | sort -u | wc -l) archives so far"
   done
-  echo "  $target: $(find "$RELEASE_TREE/dl" -mindepth 1 | wc -l) files so far"
-done
-
-echo "## the source archives of the feed's packages"
-mkdir -p "$BOUND_TREE/dl"
-for target in $targets; do
-  recipes=$(record recipes "$LOCK_DIR" "$target")
-  [ -n "$recipes" ] || continue
-  configure "$BOUND_TREE" "$target"
-  run "bound-$(target_dir "$target").log" "$BOUND_TREE" tools/flock/compile tools/zstd/compile -j8
-  for recipe in $recipes; do
-    download "bound-$(target_dir "$target").log" "$BOUND_TREE" "package/$recipe/download"
-  done
-  echo "  $target: $(find "$BOUND_TREE/dl" -mindepth 1 | wc -l) files so far"
 done
 
 # ----- the record -------------------------------------------------------------------------------
-record archives "$RELEASE_COMMIT" "$WORK/named-$RELEASE_COMMIT" "$RELEASE_TREE/dl" \
-  "$BOUND" "$WORK/named-$BOUND" "$BOUND_TREE/dl" > "$WORK/archives.tsv"
-record notices "$LOCK_DIR" "$RELEASE_TREE/dl" "$BOUND_TREE/dl"
+record archives "$WORK/fetched.tsv" "$RELEASE_COMMIT" "$BOUND" > "$WORK/archives.tsv"
+record notices "$LOCK_DIR" "$WORK"/files/*
 
 echo "## into the store"
 files=("$WORK"/trees/*)
 while IFS=$'\t' read -r target name _ _; do files+=("$WORK/records/$(target_dir "$target")/$name"); done < "$WORK/records.tsv"
-files+=("$RELEASE_TREE"/dl/* "$BOUND_TREE"/dl/*)
+files+=("$WORK"/files/*/*)
 "$ROOT/openwrt/store.sh" add "$STORE" "${files[@]}" > "$WORK/log/add.log"
 record write "$LOCK_DIR/source.json" "$REPOSITORY" "$WORK/trees.tsv" "$WORK/records.tsv" "$WORK/archives.tsv"
 "$ROOT/openwrt/store.sh" check "$STORE" || stop "the store does not pass the check"
@@ -182,7 +212,7 @@ record write "$LOCK_DIR/source.json" "$REPOSITORY" "$WORK/trees.tsv" "$WORK/reco
 "$ROOT/openwrt/store.sh" index "$STORE" | awk -F'\t' '
   !seen[$1]++ { files++; bytes += $2; if ($2 > largest) { largest = $2; name = $3 } }
   END {
-    printf "source: openwrt/lock/source.json written; the lock names %d files, %.0f bytes, the largest %.0f bytes (%s)\n", files, bytes, largest, name
+    printf "source: openwrt/lock/source.json written; the lock names %d public files, %.0f bytes, the largest %.0f bytes (%s)\n", files, bytes, largest, name
     if (files > 998 || largest >= 2147483648) {
       print "source: they do not fit one release (998 files, each under 2 GiB): stop and report"
       exit 1

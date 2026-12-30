@@ -4,16 +4,24 @@ The source; ENK-BUILD-016). Every check that stops the tool is here or in that s
 
     source_record.py facts LOCK-DIR              the branch and the two revisions the locks name
     source_record.py targets LOCK-DIR            the targets of inputs.json
-    source_record.py recipes LOCK-DIR TARGET     the recipe directories of the feed's packages
-                                                 locked for TARGET, as paths under package/
+    source_record.py recipes LOCK-DIR TARGET release|feed
+                                                 the recipes whose download is made in that tree
+    source_record.py config LOCK-DIR PROFILES-DIR TARGET INFO
+                                                 the configuration for TARGET: the lock's profiles
+                                                 and packages, and no other package
+    source_record.py selected LOCK-DIR TARGET INFO CONFIG
+                                                 the completed CONFIG selects the lock's packages
+                                                 and no others
     source_record.py versions LOCK-DIR INFO      compares every locked package of the feed with
                                                  INFO, the tree's own tmp/.packageinfo
-    source_record.py noticed LOCK-DIR            every package without a licence has a notice
+    source_record.py firmware LOCK-DIR STORE-DIR TARGET APK PACKAGES-DIR
+                                                 what the target's locked packages install under
+                                                 /lib/firmware: name, profile, path
+    source_record.py noticed LOCK-DIR FIRMWARE   every package that needs a notice has one: it
+                                                 states no licence, or is named in FIRMWARE
     source_record.py notices LOCK-DIR DIR...     every notice is its archive's files, byte for byte
-    source_record.py archives COMMIT NAMED DIR [COMMIT NAMED DIR]...
-                                                 the source archives in DIR, downloaded in the tree
-                                                 of COMMIT; NAMED lists every SHA-256 the tree's
-                                                 recipes name
+    source_record.py archives FETCHED COMMIT...  the source archives, each with the trees and
+                                                 recipes whose download fetched it
     source_record.py write OUT REPOSITORY TREES RECORDS ARCHIVES
 """
 import glob
@@ -22,12 +30,17 @@ import json
 import os
 import re
 import sys
+import subprocess
 import tarfile
+
+sys.dont_write_bytecode = True  # no cache of the module below beside the scripts
+import apk_record
 
 COMMENT = (
     "The source of what the input store holds (ENK-BUILD-016; RFC 018 §1.9): OpenWrt's source "
     "tree at each revision the package locks name, OpenWrt's record of each target's build, and "
-    "every source archive OpenWrt's recipes name for the locked files. Written by "
+    "every source archive that OpenWrt's own download fetched for a recipe of a locked file, with "
+    "the recipes that fetched it. Written by "
     "openwrt/lock-source.sh and never by hand. No build reads these files."
 )
 
@@ -71,13 +84,120 @@ def cmd_targets(lock_dir):
         print(target)
 
 
-def cmd_recipes(lock_dir, target):
-    dirs = set()
+def image_parts(lock_dir, profile):
+    """What the profile's image takes out of the Image Builder. No entry is not an empty list."""
+    path = os.path.join(lock_dir, "image-parts.json")
+    profiles = read_json(path)["profiles"] if os.path.exists(path) else {}
+    if profile not in profiles:
+        sys.exit(
+            f"source: {profile} has no entry in {path}: what its image takes out of the Image Builder "
+            "is read from its image recipe and recorded there"
+        )
+    return profiles[profile]["parts"]
+
+
+def recipe_path(origin):
+    """The recipe's directory in the tree, from a package's `origin`."""
+    return f"package/{recipe_dir({'name': origin, 'origin': origin})}"
+
+
+def cmd_recipes(lock_dir, target, tree):
+    """One line per recipe whose download is made in the tree of the release or of the feed: the
+    directory for make, and the name the record gives it."""
+    if tree not in ("release", "feed"):
+        sys.exit(__doc__)
+    origins, others = set(), []
     for lock in package_locks(lock_dir):
-        if lock["target"] == target:
-            dirs.update(recipe_dir(p) for p in lock["packages"] if from_feed(p))
-    for d in sorted(dirs):
-        print(d)
+        if lock["target"] != target:
+            continue
+        parts = image_parts(lock_dir, lock["profile"])
+        origins.update(p["origin"] for p in lock["packages"] if from_feed(p) == (tree == "feed"))
+        if tree == "release":
+            origins.update(p["origin"] for p in lock["from_image_builder"])
+            origins.update(part["recipe"] for part in parts)
+            # The kernel, and the compiler and the C library that libc and its like are built from.
+            others = ["target/linux", "toolchain/gcc/final", "toolchain/musl"]
+    for origin in sorted(origins):
+        print(recipe_path(origin), origin, sep="\t")
+    for path in others:
+        print(path, path, sep="\t")
+
+
+def config_symbols(info):
+    """Every package name a package file can carry -> the name the configuration knows it by."""
+    names, package = {}, None
+    with open(info, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            key, separator, value = line.rstrip("\n").partition(": ")
+            if key == "Package" and separator:
+                package = value
+                names.setdefault(value, value)
+            elif key == "ABI-Version" and separator and package:
+                names[package + value] = package
+    return names
+
+
+def locked_symbols(lock_dir, target, names):
+    """The configuration's names of the packages the lock names for the target. `kernel` has none:
+    it is made with the kernel, and the recipes' metadata does not list it."""
+    wanted, unknown = set(), []
+    for lock in package_locks(lock_dir):
+        if lock["target"] != target:
+            continue
+        for p in lock["packages"] + lock["from_image_builder"]:
+            if p["name"] in names:
+                wanted.add(names[p["name"]])
+            elif p["name"] != "kernel":
+                unknown.append(p["name"])
+    if unknown:
+        sys.exit(f"source: {target}: the tree has no package {', '.join(sorted(set(unknown)))}")
+    return wanted
+
+
+def cmd_config(lock_dir, profiles_dir, target, info):
+    """The configuration the tool gives OpenWrt: the target, the lock's profiles of it and the
+    packages the lock names for them. Every other package is said to be left out."""
+    names = config_symbols(info)
+    wanted = locked_symbols(lock_dir, target, names)
+    board, symbol = target.split("/")[0], target.replace("/", "_")
+    profiles = sorted(
+        read_json(os.path.join(profiles_dir, lock["profile"], "profile.json"))["image_builder_profile"]
+        for lock in package_locks(lock_dir)
+        if lock["target"] == target
+    )
+    print(f"CONFIG_TARGET_{board}=y")
+    print(f"CONFIG_TARGET_{symbol}=y")
+    if len(profiles) == 1:
+        print(f"CONFIG_TARGET_{symbol}_DEVICE_{profiles[0]}=y")
+    else:
+        print("CONFIG_TARGET_MULTI_PROFILE=y")
+        print("CONFIG_TARGET_PER_DEVICE_ROOTFS=y")
+        for profile in profiles:
+            print(f"CONFIG_TARGET_DEVICE_{symbol}_DEVICE_{profile}=y")
+    # An image for x86 takes GRUB into the configuration through these two. Its boot images are
+    # no packages of the lock: they are recorded as a part of the image (image-parts.json).
+    print("# CONFIG_GRUB_IMAGES is not set")
+    print("# CONFIG_GRUB_EFI_IMAGES is not set")
+    for name in sorted(set(names.values())):
+        print(f"CONFIG_PACKAGE_{name}=y" if name in wanted else f"# CONFIG_PACKAGE_{name} is not set")
+
+
+def cmd_selected(lock_dir, target, info, config):
+    """What OpenWrt's completion of the configuration selects, against the lock."""
+    names = config_symbols(info)
+    wanted = locked_symbols(lock_dir, target, names)
+    packages = set(names.values())
+    with open(config, encoding="utf-8") as f:
+        chosen = {m.group(1) for line in f if (m := re.match(r"CONFIG_PACKAGE_(.+)=[ym]$", line.rstrip()))}
+    # A symbol that is no package is an option of one.
+    chosen &= packages
+    if chosen != wanted:
+        sys.exit(
+            f"source: {target}: the configuration does not select the lock's packages and no others; "
+            f"more: {', '.join(sorted(chosen - wanted)) or 'none'}; "
+            f"missing: {', '.join(sorted(wanted - chosen)) or 'none'}"
+        )
+    print(f"    {target}: {len(chosen)} packages selected, the lock's and no other")
 
 
 def read_packageinfo(path):
@@ -148,16 +268,40 @@ def notice_bytes(lock_dir, name):
         return f.read()
 
 
-def cmd_noticed(lock_dir):
+def cmd_firmware(lock_dir, store_dir, target, apk, packages_dir):
+    """Read from each package's own list of files: the locked files out of the store, the packages
+    inside the Image Builder out of its directory."""
+    for lock in package_locks(lock_dir):
+        if lock["target"] != target:
+            continue
+        for p in lock["packages"] + lock["from_image_builder"]:
+            path = os.path.join(store_dir, p["sha256"]) if "sha256" in p else os.path.join(packages_dir, p["file"])
+            if not os.path.isfile(path) or ("sha256" in p and sha256_of(path) != p["sha256"]):
+                sys.exit(f"source: {p['name']}: its package file is not at {path}, which is needed to list what it installs")
+            for found in apk_record.firmware(apk, path):
+                print(p["name"], lock["profile"], found, sep="\t")
+
+
+def missing_notices(lock_dir, names):
     notices = read_notices(lock_dir)
-    missing = [
-        n for n in unlicensed(lock_dir)
+    return [
+        n for n in names
         if n not in notices or not os.path.isfile(os.path.join(lock_dir, "notices", f"{n}.txt"))
     ]
-    if missing:
+
+
+def cmd_noticed(lock_dir, firmware):
+    without = missing_notices(lock_dir, unlicensed(lock_dir))
+    carrying = missing_notices(lock_dir, sorted({row[0] for row in rows(firmware)} - set(without)))
+    said = []
+    if without:
+        said.append(f"these packages state no licence and have no notice: {', '.join(without)}")
+    if carrying:
+        said.append(f"these packages install a file under /lib/firmware and have no notice: {', '.join(carrying)}")
+    if said:
         sys.exit(
-            "source: these packages state no licence and have no notice (openwrt/lock/notices/ and "
-            f"notices.json, written from the owner's decision): {', '.join(missing)}"
+            f"source: {'; '.join(said)}. A notice is written from the owner's decision "
+            "(openwrt/lock/notices/ and notices.json)"
         )
 
 
@@ -169,8 +313,25 @@ def sha256_of(path):
     return digest.hexdigest()
 
 
+def members_of(path, wanted):
+    """The wanted files of the archive, read in one pass: a member of a compressed archive cannot
+    be sought cheaply. Python before 3.14 does not read zstd, so that is unpacked by `zstd`."""
+    zstd = subprocess.Popen(["zstd", "-dcq", "--", path], stdout=subprocess.PIPE) if path.endswith(".zst") else None
+    found = {}
+    with tarfile.open(path, "r|*") if zstd is None else tarfile.open(fileobj=zstd.stdout, mode="r|") as archive:
+        for member in archive:
+            if member.name in wanted and member.isfile():
+                found[member.name] = archive.extractfile(member).read()
+    if zstd is not None:
+        # The rest is read, so that a damaged archive is told from a short read.
+        while zstd.stdout.read(1 << 20):
+            pass
+        if zstd.wait():
+            sys.exit(f"source: zstd cannot unpack {os.path.basename(path)}")
+    return found
+
+
 def cmd_notices(lock_dir, *directories):
-    cmd_noticed(lock_dir)
     archives = {}
     for directory in directories:
         for name in os.listdir(directory):
@@ -181,12 +342,7 @@ def cmd_notices(lock_dir, *directories):
         if path is None:
             sys.exit(f"source: {package}: its notice names the archive {notice['archive']}, which is not among the source files")
         wanted = notice["members"]
-        found = {}
-        # Read in one pass: a member of a compressed archive cannot be sought cheaply.
-        with tarfile.open(path, "r|*") as archive:
-            for member in archive:
-                if member.name in wanted and member.isfile():
-                    found[member.name] = archive.extractfile(member).read()
+        found = members_of(path, wanted)
         absent = [m for m in wanted if m not in found]
         if absent:
             sys.exit(f"source: {package}: {os.path.basename(path)} has no file {', '.join(absent)}")
@@ -194,27 +350,15 @@ def cmd_notices(lock_dir, *directories):
             sys.exit(f"source: {package}: its notice is not byte for byte {', '.join(wanted)} of {os.path.basename(path)}")
 
 
-def cmd_archives(*given):
-    """One line per archive: file, SHA-256, the commits whose recipes name it."""
-    trees = [given[i : i + 3] for i in range(0, len(given), 3)]
-    named = {}
-    for commit, path, _ in trees:
-        with open(path, encoding="ascii") as f:
-            named[commit] = set(f.read().split())
-    archives, unnamed = {}, []
-    for commit, _, directory in trees:
-        for name in sorted(os.listdir(directory)):
-            path = os.path.join(directory, name)
-            if os.path.islink(path) or not os.path.isfile(path):
-                sys.exit(f"source: {path} is not a file: not a source archive as expected")
-            sha = sha256_of(path)
-            if sha not in named[commit]:
-                unnamed.append(f"{name} ({sha}), fetched in {commit}")
-            archives[(name, sha)] = [c for c, _, _ in trees if sha in named[c]]
-    if unnamed:
-        sys.exit("source: no recipe of the tree names the SHA-256 of:\n  " + "\n  ".join(unnamed))
-    for (name, sha), commits in sorted(archives.items()):
-        print(name, sha, ",".join(dict.fromkeys(commits)), sep="\t")
+def cmd_archives(fetched, *commits):
+    """FETCHED: one line per file a recipe's download left: commit, recipe, file name, SHA-256.
+    Prints one line per archive: file, SHA-256, and each commit=recipe that fetched it, the trees
+    in the order given."""
+    archives = {}
+    for commit, recipe, name, sha in rows(fetched):
+        archives.setdefault((name, sha), set()).add((commits.index(commit), recipe))
+    for (name, sha), fetched_for in sorted(archives.items()):
+        print(name, sha, ",".join(f"{commits[i]}={recipe}" for i, recipe in sorted(fetched_for)), sep="\t")
 
 
 def rows(path):
@@ -233,8 +377,12 @@ def cmd_write(out, repository, trees, records, archives):
         "trees": [{"commit": commit, "file": name, "sha256": sha} for commit, name, sha in rows(trees)],
         "targets": {t: sorted(v, key=lambda r: r["file"]) for t, v in sorted(targets.items())},
         "archives": [
-            {"file": name, "sha256": sha, "trees": commits.split(",")}
-            for name, sha, commits in sorted(rows(archives))
+            {
+                "file": name,
+                "sha256": sha,
+                "fetched_for": [dict(zip(("tree", "recipe"), one.split("="))) for one in fetched_for.split(",")],
+            }
+            for name, sha, fetched_for in sorted(rows(archives))
         ],
     }
     with open(out + ".part", "w", encoding="utf-8") as f:
@@ -247,7 +395,10 @@ COMMANDS = {
     "facts": cmd_facts,
     "targets": cmd_targets,
     "recipes": cmd_recipes,
+    "config": cmd_config,
+    "selected": cmd_selected,
     "versions": cmd_versions,
+    "firmware": cmd_firmware,
     "noticed": cmd_noticed,
     "notices": cmd_notices,
     "archives": cmd_archives,

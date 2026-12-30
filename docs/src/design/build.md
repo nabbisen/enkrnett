@@ -161,19 +161,21 @@ signing host's (ENK-RLS-007).
 ### The input store (`openwrt/store.sh`; RFC 018 §1.9)
 
 A store returns, for a SHA-256, the bytes that have it: `<store>/<64 hexadecimal digits>`, in a
-directory or at an `https://` address. The files of the lock are the inputs and the source files
-of `openwrt/lock/source.json`. `add` puts files into a directory under their hashes and
-never overwrites; `check` reads every file of the lock from a store, always from the store
-itself, and names each one that is missing, unreadable or wrong; `index` lists, for every hash
-and every place the lock says it was read from, the hash, size, file name and place. The builds do
-not read the store yet.
+directory or at an `https://` address. The files of a lock are of two kinds (RFC 018 §1.9). The
+**public files** are the packages and the source files of `openwrt/lock/source.json`: what the
+project passes on. The **build archives** are the Image Builders and SDKs, which a build only
+uses; the project does not pass them on. A whole store holds both. `add` puts files into a
+directory under their hashes and never overwrites; `check` reads every public file from a store,
+always from the store itself, and names each one that is missing, unreadable or wrong, and
+`check --whole` reads the build archives as well; `index` lists, for every public file and every
+place it was read from, the hash, size, file name and place. The builds do not read the store yet.
 
-`publish STORE-DIR REPOSITORY TAG` puts the lock's files into a release of a GitHub repository:
+`publish STORE-DIR REPOSITORY TAG` puts the public files into a release of a GitHub repository:
 
 | # | What happens |
 |---|---|
-| 1 | The directory passes `check`; the files are no more than 998 and each under 2 GiB, which is what one release takes; `INDEX.tsv` and `SOURCE.md` are made. A published release or a tag of that name is refused, and so is a draft of that name without `--resume` |
-| 2 | The release is created as a draft. Every file of the lock is uploaded under its hash, then the two named files, slowly (below). The host's list of releases is seconds behind what it holds, so the draft's id comes from its creation, uploads go to that id, and the run stops when the list then shows a second release of the name |
+| 1 | The directory passes `check`; no file to be sent has the hash of a build archive; the files are no more than 998 and each under 2 GiB, which is what one release takes; `INDEX.tsv` and `SOURCE.md` are made. A published release or a tag of that name is refused, and so is a draft of that name without `--resume` |
+| 2 | The release is created as a draft. Every public file is uploaded under its hash, then the two named files, slowly (below). The host's list of releases is seconds behind what it holds, so the draft's id comes from its creation, uploads go to that id, and the run stops when the list then shows a second release of the name |
 | 3 | Every asset of the draft is downloaded and checked against the lock. Only then is the release published, not marked as latest, and the address for the lock printed |
 
 **Pace, faults and refusals.** The host documents limits on requests that create content, of
@@ -183,7 +185,10 @@ pass from the start of one request that creates or removes something to the star
 most 450 an hour. A publication of several hundred files takes more than an hour. An upload that
 fails by a fault of the host or the connection is tried three times in all, after what the failed
 try left is removed. A refusal (an HTTP status of the 400s: a limit, a missing right, a name that
-is taken) ends the run at once, with what the host said; nothing refused is asked again.
+is taken) ends the run at once, with what the host said; nothing refused is asked again. When
+the request that publishes is not answered with success, the tool reads the release before it
+says anything of it: published, and the run ends well with the address; still a draft, and
+`--resume` goes on; unreadable, and the run says that it does not know.
 
 A run that stops leaves the draft. `--resume` keeps
 the assets that are complete and have the bytes their names say, removes and uploads again those
@@ -193,28 +198,45 @@ holds something else. A published release is never touched.
 `openwrt/apk_record.py` reads what a package file states of itself (`apk adbdump` of the pinned
 Image Builder), for the record in the lock.
 
-### The source of what the store holds (`openwrt/lock-source.sh`; RFC 018 §1.9)
+### The source of what the project passes on (`openwrt/lock-source.sh`; RFC 018 §1.9)
 
-The project makes no written offer of source: the store holds the source of its files, and a
-document says where each part is. The tool is run by a person after a relock; no build reads a
+The project makes no written offer of source: the store holds the packages and exactly their
+source, and a document says where each part is. Every program of OpenWrt that the project passes
+on, in the store or in an image, has its source there, and nothing else is there. The tool is run
+by a person after a relock, on a store directory that holds the lock's packages; no build reads a
 source file and no workflow runs it.
 
 | Part | What it is | Where it comes from |
 |---|---|---|
 | Two trees | OpenWrt's source at the revision of the point release, and at the bound of the feed's packages | `git archive` of each commit, the same bytes on every making |
 | Three records for each target | `config.buildinfo`, `feeds.buildinfo`, `version.buildinfo` of OpenWrt's build | The release's download tree; `version.buildinfo` must state the lock's revision |
-| Source archives | Of the point release: all that `make download` fetches in the first tree under each target's configuration. Of the feed's packages: what the recipe of each locked one names in the second tree | OpenWrt's own download, which checks each against its recipe's SHA-256 |
+| Source archives | What OpenWrt's download of one recipe leaves, for the recipe of every locked package in the tree it was built at, and in the first tree for the kernel, the compiler and the C library, and what an image takes out of the Image Builder (`openwrt/lock/image-parts.json`) | OpenWrt's own download, which checks each against its recipe's SHA-256 |
+
+The configuration is the tool's own, one for each tree and target: the target, the lock's
+profiles of it, the packages the lock names for them, and no other package. It is not OpenWrt's
+`config.buildinfo`, which selects every package there is, and under which a recipe fetches
+archives for packages the lock does not hold. OpenWrt completes it, and the tool compares what is
+selected with the lock. The two settings that add the GRUB packages for x86 images are off: the
+boot images an x86 image takes out of the Image Builder are recorded as a part of it instead.
+Each recipe is downloaded by itself into an empty directory, so the record says which recipe
+fetched which archive.
 
 The tool records every file in `openwrt/lock/source.json` and adds it to a store directory. It
 stops when a recipe in the second tree states another version than the locked package's (the
 metadata of a tree writes a whole commit id where a package file carries eight characters of it,
-and that one difference is taken out first), when no recipe names an archive's SHA-256, when a
-notice is missing or is not byte for byte the files of its archive, or when the files would not
-fit one release.
+and that one difference is taken out first), when the configuration selects other packages than
+the lock's, when the recipe an archive was fetched for gives no SHA-256 for it, when a profile
+has no entry in `image-parts.json`, when a notice is missing or is not byte for byte the files of
+its archive, or when the files would not fit one release.
+
+A package needs a notice (`openwrt/lock/notices/`, `notices.json`) when it states no licence, or
+installs a file or a link under `/lib/firmware`; the second is read from each package file's own
+list. The project's owner decides what the notice is. The tool judges no licence: it stops at a
+package that needs one and has none.
 
 `openwrt/source_document.py` makes `SOURCE.md` for a release of the store and `source.md` for a
 release of Enkrnett, from the lock and the record, with one function for what the two share. It
-is not made while a package that states no licence lacks its notice.
+is not made while a package that states no licence lacks its notice, or a notice its file.
 
 ### The CI job `images`
 

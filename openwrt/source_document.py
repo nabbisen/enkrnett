@@ -6,9 +6,9 @@
     openwrt/source_document.py release LOCK-DIR VERSION PROFILE...
         source.md beside the images of release VERSION of Enkrnett, which holds those profiles
 
-LOCK-DIR holds inputs.json, packages/*.json, source.json and, when a package states no licence,
-notices.json and notices/ (and, for a release, patches/*.patch). The words are fixed by work
-package 013 / input-store; the tables and names come from the lock and the record.
+LOCK-DIR holds inputs.json, packages/*.json, source.json, image-parts.json, notices.json and
+notices/ (and, for a release, patches/, empty when nothing is carried). The words are fixed by
+work package 013 / input-store; the tables and names come from the lock and the record.
 """
 import glob
 import json
@@ -16,7 +16,16 @@ import os
 import sys
 
 PROJECT = "https://github.com/nabbisen/enkrnett"
-NOT_STATED = "Not stated: see below"
+NOT_STATED = "Not stated: see the notice below"
+SEE_ALSO = "; see also the notice below"
+# Why a package is passed on under a notice (notices.json, `reason`).
+REASONS = {
+    "states-none": "This package states no licence.",
+    "firmware": "This package states the licence of its driver, {licence}. The firmware in it has\n"
+    "conditions of its own, which are these. The archive holds that firmware in binary form only.",
+    "as-stated": "This package installs a file among the firmware files. The file is under the\n"
+    "licence the package states, {licence}, which is this.",
+}
 FROM_FEED = "The tree of the feed, or an earlier revision"
 
 
@@ -50,6 +59,22 @@ class Lock:
             ):
                 refuse(f"{path} lacks read_on, or origin or license of a package")
         self.record = read_json(os.path.join(lock_dir, "source.json"))
+        if any(not a.get("fetched_for") for a in self.record["archives"]):
+            refuse("source.json has an archive that names no recipe it was fetched for")
+        parts = read_json(os.path.join(lock_dir, "image-parts.json"))["profiles"]
+        absent = [lock["profile"] for lock in self.locks if lock["profile"] not in parts]
+        if absent:
+            refuse(f"image-parts.json has no entry for {', '.join(sorted(absent))}")
+        self.parts = sorted(
+            {(lock["profile"], p["what"], p["recipe"]) for lock in self.locks for p in parts[lock["profile"]]["parts"]}
+        )
+        notices_path = os.path.join(lock_dir, "notices.json")
+        self.notices = read_json(notices_path)["packages"] if os.path.isfile(notices_path) else {}
+        for name, entry in sorted(self.notices.items()):
+            if entry.get("reason") not in REASONS:
+                refuse(f"the notice of {name} has no reason, or one that is none of {', '.join(REASONS)}")
+            if not os.path.isfile(os.path.join(lock_dir, "notices", f"{name}.txt")):
+                refuse(f"the package {name} has a notice in notices.json and not its file")
         self.read_on = ", ".join(sorted({lock["read_on"] for lock in self.locks}))
         self.branch = self.one("branch")
         self.target_revision = self.one("target_revision")
@@ -81,19 +106,33 @@ class Lock:
                 rows.add((package["name"], package["version"], package["origin"], package["license"], built))
         return sorted(rows, key=lambda r: (r[0], r[1], r[2], r[3] or "", r[4]))
 
-    def notice(self, name):
-        """(members, archive file name, its SHA-256, the text) of the package's notice."""
-        notices_path = os.path.join(self.dir, "notices.json")
-        notices = read_json(notices_path)["packages"] if os.path.isfile(notices_path) else {}
-        text_path = os.path.join(self.dir, "notices", f"{name}.txt")
-        if name not in notices or not os.path.isfile(text_path):
+    def inside_image_builder(self):
+        """(name, version, recipe directory) of the packages that come with an Image Builder."""
+        return sorted({(p["name"], p["version"], p["origin"]) for lock in self.locks for p in lock["from_image_builder"]})
+
+    def noticed(self):
+        """The names of the locked packages that are passed on under a notice."""
+        rows = self.packages()
+        unlicensed = {name for name, _, _, licence, _ in rows if not licence}
+        for name in sorted(unlicensed - set(self.notices)):
             refuse(f"the package {name} states no licence and has no notice")
-        sha = notices[name]["archive"]
+        return sorted({name for name, *_ in rows if name in self.notices})
+
+    def notice(self, name):
+        """(the sentence of its reason, members, archive file name, its SHA-256, the text)."""
+        entry = self.notices[name]
+        stated = sorted({licence for n, _, _, licence, _ in self.packages() if n == name and licence})
+        unlicensed = any(not licence for n, _, _, licence, _ in self.packages() if n == name)
+        # The sentence has to be true of the package: it states a licence, or it does not.
+        if (entry["reason"] == "states-none") != unlicensed or (unlicensed and stated):
+            refuse(f"the notice of {name} says {entry['reason']}, and the lock says otherwise: stop and report")
+        sha = entry["archive"]
         files = [a["file"] for a in self.record["archives"] if a["sha256"] == sha]
         if not files:
             refuse(f"the notice of {name} names an archive that source.json does not: {sha}")
-        with open(text_path, encoding="utf-8", newline="") as f:
-            return notices[name]["members"], files[0], sha, f.read()
+        sentence = REASONS[entry["reason"]].format(licence=" and ".join(stated))
+        with open(os.path.join(self.dir, "notices", f"{name}.txt"), encoding="utf-8", newline="") as f:
+            return sentence, entry["members"], files[0], sha, f.read()
 
 
 def cell(text):
@@ -119,8 +158,8 @@ def how_exact(lock, when):
     return [
         "## How exact this is",
         "",
-        "OpenWrt records the revision that built the Image Builders, the SDKs and the packages of the",
-        f"targets: `{lock.target_revision}`. The tree of OpenWrt {lock.inputs['release']} is that revision.",
+        "OpenWrt records the revision that built the packages of the targets and what is inside an",
+        f"Image Builder: `{lock.target_revision}`. The tree of OpenWrt {lock.inputs['release']} is that revision.",
         "",
         "OpenWrt records no revision for a package of the feed. Each was built at the revision of the",
         f"tree of the feed, or at an earlier one of the branch `{lock.branch}`. When {when} was made,",
@@ -130,18 +169,75 @@ def how_exact(lock, when):
     ]
 
 
-def every_package(lock):
+def licence_cell(lock, name, licence):
+    if not licence:
+        return NOT_STATED
+    return cell(licence) + (SEE_ALSO if name in lock.notices else "")
+
+
+def listed(words):
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def every_package(lock, in_store):
     rows = [
-        (cell(name), f"`{cell(version)}`", f"`{cell(origin)}`", cell(licence) if licence else NOT_STATED, built)
+        (cell(name), f"`{cell(version)}`", f"`{cell(origin)}`", licence_cell(lock, name, licence), built)
         for name, version, origin, licence, built in lock.packages()
     ]
     head = ("Package", "Version", "Recipe directory", "Licence, as the package states it", "Built at")
-    return ["## Every package", ""] + table(head, rows)
+    out = ["## Every package", ""]
+    inside = sorted({name for name, _, _ in lock.inside_image_builder()})
+    if in_store and inside:
+        out += [
+            f"The packages {listed([f'`{n}`' for n in inside])} are in this",
+            "table for their source. They are not files of this release: an image takes them out of",
+            "OpenWrt's Image Builder, as the next part says.",
+            "",
+        ]
+    return out + table(head, rows)
 
 
-def no_licence(lock):
-    out = ["## Packages that state no licence", ""]
-    names = sorted({name for name, _, _, licence, _ in lock.packages() if not licence})
+def taken_out(lock, in_store):
+    release = lock.inputs["release"]
+    where = "this release" if in_store else "the store"
+    out = [
+        "## What an image takes out of OpenWrt's Image Builder",
+        "",
+        "Enkrnett builds its images with OpenWrt's Image Builder, and its own package with OpenWrt's",
+        f"SDK. Those archives are not in {where}: Enkrnett does not pass them on. Its lock names",
+        "each by its address at OpenWrt and its SHA-256 (`openwrt/lock/inputs.json` in",
+        f"{PROJECT}).",
+        "",
+    ]
+    if in_store:
+        out += [
+            "An image takes the following out of the Image Builder. None of it is a file of this release.",
+            "Its source is here, like that of every package.",
+        ]
+    else:
+        out += [
+            "An image takes the following out of the Image Builder. Its source is in the store, like that of",
+            "every package.",
+        ]
+    rows = [("The kernel of the image", "`target/linux`", f"The tree of OpenWrt {release}, and the kernel's archive")]
+    rows += [
+        (f"The package `{cell(name)}` `{cell(version)}`", f"`{cell(origin)}`", "As for every package: the table above")
+        for name, version, origin in lock.inside_image_builder()
+    ]
+    rows += [
+        (
+            f"In an image of `{profile}`: {cell(what)}",
+            f"`{cell(recipe)}`",
+            f"The tree of OpenWrt {release}, and the archive that OpenWrt's build fetches for this recipe",
+        )
+        for profile, what, recipe in lock.parts
+    ]
+    return out + [""] + table(("What", "Recipe directory", "Source"), rows)
+
+
+def notices_part(lock):
+    out = ["## Packages passed on under a notice", ""]
+    names = lock.noticed()
     if not names:
         return out + ["None."]
     out += [
@@ -149,13 +245,15 @@ def no_licence(lock):
         "full, as it stands in the source archive named with it.",
     ]
     for name in names:
-        members, archive, sha, text = lock.notice(name)
+        sentence, members, archive, sha, text = lock.notice(name)
         fence = "```"
         while fence in text:
             fence += "`"
         out += [
             "",
             f"### {name}",
+            "",
+            sentence,
             "",
             f"From {' and '.join(f'`{m}`' for m in members)} in `{archive}` (SHA-256 `{sha}`):",
             "",
@@ -180,10 +278,11 @@ def store_document(lock_dir, tag):
     out = [
         "# The source of the files in this release",
         "",
-        f"This is release `{tag}` of the Enkrnett input store. It holds files of OpenWrt's {series}",
-        f"series, unchanged: the Image Builders and SDKs of OpenWrt {release}, packages of its targets,",
-        f"and packages of the series' feed as OpenWrt served them on {lock.read_on} (UTC). It holds their",
-        "source as well. This document says where each part of that source is.",
+        f"This is release `{tag}` of the Enkrnett input store. It holds packages of OpenWrt's {series}",
+        f"series, unchanged: packages of the targets of OpenWrt {release}, and packages of the series'",
+        f"feed as OpenWrt served them on {lock.read_on} (UTC). They are the packages that the firmware images",
+        "of Enkrnett are built with. It holds their source as well, and the source of what such an image",
+        "takes out of OpenWrt's Image Builder. This document says where each part of that source is.",
         "",
         f"Enkrnett ({PROJECT}) built none of OpenWrt's files and changed",
         "none. The two archives of OpenWrt's source tree were made from OpenWrt's repository, in the way",
@@ -211,11 +310,13 @@ def store_document(lock_dir, tag):
         "Each tree holds the recipe of each package of the table below, in the directory the table",
         "names, with `feeds/base/` read as `package/`. Beside a recipe lie the patches OpenWrt applies.",
         "",
-        "Where a package is built from an archive of original source, its recipe names that archive by",
-        "its SHA-256 (`PKG_HASH` or `PKG_MIRROR_HASH`), and the archive is in this release under that",
-        "number. The other packages are built from files of the tree itself; or from the kernel, whose",
-        "archive is named in the same way in `target/linux/generic/`; or from the compiler and the C",
-        "library, whose archives are named in `toolchain/`.",
+        "Where a package is built from an archive of original source, the archive that OpenWrt's build",
+        "fetches for it is in this release, under the SHA-256 by which its recipe names it (`PKG_HASH`",
+        "or `PKG_MIRROR_HASH`). `INDEX.tsv` names, beside each archive, the recipe it was fetched for.",
+        "The other packages are built from files of the tree itself; or from the kernel, whose archive",
+        "is named in the same way in `target/linux/generic/`; or from the compiler and the C library,",
+        "whose archives are named in `toolchain/`. A recipe can name further archives, for packages",
+        "that are not in the table below. Those are not in this release.",
         "",
         "A tree archive can be made again from OpenWrt's repository and compared. The repository is",
         f"`{lock.record['repository']}`.",
@@ -225,24 +326,8 @@ def store_document(lock_dir, tag):
         "```",
         "",
     ]
-    out += how_exact(lock, "this release") + [""] + every_package(lock) + [""]
-    archives = []
-    for target, of_target in sorted(lock.inputs["targets"].items()):
-        for kind, label in (("image_builder", "Image Builder"), ("sdk", "SDK")):
-            if kind in of_target:
-                entry = of_target[kind]
-                archives.append((f"`{entry['url'].rsplit('/', 1)[-1]}`", f"`{entry['sha256']}`", f"{label}, {target}"))
-    if archives:
-        out += [
-            "## The Image Builders and SDKs",
-            "",
-            f"Each is OpenWrt's own build output for its target at revision `{lock.target_revision}`. Its source",
-            f"is the tree of OpenWrt {release}, and the archives that OpenWrt's build fetches for that tree",
-            "under the target's configuration. All of them are in this release.",
-            "",
-        ]
-        out += table(("File name", "SHA-256", "What it is"), archives) + [""]
-    out += no_licence(lock) + [""] + IF_WRONG
+    out += how_exact(lock, "this release") + [""] + every_package(lock, True) + [""]
+    out += taken_out(lock, True) + [""] + notices_part(lock) + [""] + IF_WRONG
     return "\n".join(out) + "\n"
 
 
@@ -254,6 +339,8 @@ def release_document(lock_dir, version, profiles):
     address = address.rstrip("/")
     tag = address.rsplit("/", 1)[-1]
     release, series = lock.inputs["release"], lock.inputs["baseline"]
+    if not os.path.isdir(os.path.join(lock_dir, "patches")):
+        refuse(f"no {lock_dir}/patches: an assembled release has one, empty when nothing is carried")
     patches = sorted(glob.glob(os.path.join(glob.escape(lock_dir), "patches", "*.patch")))
     changes = (
         "Enkrnett changes OpenWrt's files only by the patches listed under *Carried patches*."
@@ -264,8 +351,9 @@ def release_document(lock_dir, version, profiles):
         f"# The source of Enkrnett {version}",
         "",
         f"The firmware images of Enkrnett {version} contain Enkrnett itself and files of OpenWrt's",
-        f"{series} series: packages of the targets of OpenWrt {release}, and packages of the series' feed",
-        f"as OpenWrt served them on {lock.read_on} (UTC). {changes} This document says where the source of each is.",
+        f"{series} series: the kernel and packages of the targets of OpenWrt {release}, and packages of",
+        f"the series' feed as OpenWrt served them on {lock.read_on} (UTC). {changes}",
+        "This document says where the source of each is.",
         "",
         "## Where the source is",
         "",
@@ -277,7 +365,7 @@ def release_document(lock_dir, version, profiles):
             (
                 "The OpenWrt files",
                 f"Release `{tag}` of the Enkrnett input store. Its document names every file of the source, each "
-                f"under its SHA-256, beside the files the images were built from: {address}/SOURCE.md",
+                f"under its SHA-256, beside the packages the images were built from: {address}/SOURCE.md",
             ),
             *(
                 (what, f"In that release of the store: {address}/{tree['sha256']}")
@@ -286,12 +374,15 @@ def release_document(lock_dir, version, profiles):
             (
                 "The record",
                 "`lock/` of this release names every file the images were built from, and `lock/source.json` every "
-                f"file of their source, by SHA-256. A file of the store is at {address}/ followed by its SHA-256",
+                "file of their source, by SHA-256. Each package and each file of the source has the address of the "
+                "store's document above, with its SHA-256 in the place of `SOURCE.md`. OpenWrt's Image Builder and "
+                "SDK are not in the store: `lock/inputs.json` gives the address of each at OpenWrt",
             ),
         ],
     )
-    out += [""] + how_exact(lock, f"release `{tag}` of the store") + [""] + every_package(lock)
-    out += [""] + no_licence(lock) + ["", "## Carried patches", ""]
+    out += [""] + how_exact(lock, f"release `{tag}` of the store") + [""] + every_package(lock, False)
+    out += [""] + taken_out(lock, False)
+    out += [""] + notices_part(lock) + ["", "## Carried patches", ""]
     if patches:
         out += [
             "Applied to the files of the locked packages at image build (`openwrt/build-image.sh`); each",

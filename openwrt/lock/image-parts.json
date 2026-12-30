@@ -1,0 +1,11 @@
+{
+ "comment": "What an image takes out of OpenWrt's Image Builder that is neither its kernel nor a package, profile by profile, read from the profile's image recipe at the revision read_at. Written by hand from that reading. The source of each part is held like a package's (RFC 018 §1.9; ENK-BUILD-016).",
+ "profiles": {
+  "buffalo_wcr-1166ds": {"read_at": "r33051-f5dae5ece4", "parts": []},
+  "elecom_wrc-1167gst2": {"read_at": "r33051-f5dae5ece4", "parts": []},
+  "x86_64_generic": {
+   "read_at": "r33051-f5dae5ece4",
+   "parts": [{"recipe": "feeds/base/boot/grub2", "what": "GRUB's boot images"}]
+  }
+ }
+}

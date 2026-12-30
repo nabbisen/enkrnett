@@ -3,20 +3,54 @@
 version, the directory of its recipe in OpenWrt's source ("origin") and its licence.
 
 The file is read with the apk of the pinned Image Builder (staging_dir/host/bin/apk, `adbdump`).
-A package that states no licence gets None; nothing is made up for it.
+A package that states no licence gets None; nothing is made up for it. The same file lists what the
+package installs: a file or a link among the firmware files asks for a notice (RFC 018 §1.9).
 
-    openwrt/apk_record.py APK FILE...     one line of JSON per file
+    openwrt/apk_record.py APK FILE...             one line of JSON per file
+    openwrt/apk_record.py --firmware APK FILE...  one line per file or link under lib/firmware:
+                                                  the package file, a tab, the path in it
 """
 import json
 import subprocess
 import sys
 
 FIELDS = ("name", "version", "origin", "license")
+FIRMWARE = "lib/firmware"
+
+
+def dumped(apk, path):
+    return subprocess.run([apk, "adbdump", path], capture_output=True, text=True, check=True).stdout
+
+
+def firmware(apk, path):
+    """The files and links the package installs under /lib/firmware. A directory alone is none."""
+    found, directory, listed = [], None, False
+    lines = iter(dumped(apk, path).splitlines())
+    for line in lines:
+        if line.startswith("paths:"):
+            listed = True
+            break
+    for line in lines:
+        if line and not line.startswith(" "):
+            break
+        # A directory is an item of `paths`, at two spaces; a file or link in it an item of its
+        # `files`, at six. The root directory is the first item and has no name.
+        if line.startswith("  - "):
+            key, _, value = line[4:].partition(": ")
+            directory = value if key == "name" else ""
+        elif line.startswith("      - name: "):
+            if directory is None:
+                raise ValueError(f"{path}: a file before the first directory")
+            if directory == FIRMWARE or directory.startswith(FIRMWARE + "/"):
+                found.append(f"{directory}/{line[14:]}")
+    if not listed:
+        raise ValueError(f"{path}: no list of paths")
+    return found
 
 
 def read(apk, path):
     """{"name", "version", "origin", "license"} of the package file at `path`."""
-    dump = subprocess.run([apk, "adbdump", path], capture_output=True, text=True, check=True).stdout
+    dump = dumped(apk, path)
     record = dict.fromkeys(FIELDS)
     lines = iter(dump.splitlines())
     for line in lines:
@@ -42,10 +76,17 @@ def read(apk, path):
 
 
 def main():
-    if len(sys.argv) < 3:
-        sys.exit(f"usage: {sys.argv[0]} APK FILE...")
-    for path in sys.argv[2:]:
-        print(json.dumps({"file": path, **read(sys.argv[1], path)}, ensure_ascii=False))
+    listing = sys.argv[1:2] == ["--firmware"]
+    arguments = sys.argv[2:] if listing else sys.argv[1:]
+    if len(arguments) < 2:
+        sys.exit(f"usage: {sys.argv[0]} [--firmware] APK FILE...")
+    if listing:
+        for path in arguments[1:]:
+            for found in firmware(arguments[0], path):
+                print(path, found, sep="\t")
+        return
+    for path in arguments[1:]:
+        print(json.dumps({"file": path, **read(arguments[0], path)}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
