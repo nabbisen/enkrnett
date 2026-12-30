@@ -21,7 +21,10 @@ what `check`, `index` and `publish` cover, and the source tool, which fetches fo
 packages only (step 2a, built again, measured first); how a build reads the two archives
 (step 3); the checks of steps 4 and 5. Steps 1 and 2 stand as they were accepted. And after
 D-28 of the same day: a package that installs a file among the firmware files needs a notice
-as one that states no licence does; four more notices (step 2a).
+as one that states no licence does; four more notices (step 2a). And after the team's
+measurement of the same day, which showed a sentence of this package to be wrong: what a recipe
+fetches beside its own source is recorded and held only for a locked package; the hardening
+headers of the toolchain are part of the source (step 2a).
 **Size.** L, in six steps, with one hand-over in the middle that is not the team's.
 **Report.** [report-template.md](./report-template.md). **Accepted when.**
 [acceptance-qa-checklist.md](./acceptance-qa-checklist.md).
@@ -227,7 +230,7 @@ in an image, and nothing else.
 | Every locked package | Its `origin`, in the tree it was built at: the tree of the release for a file read from `targets/…`, the tree of the feed for a file read from `packages/…` |
 | The three packages of `from_image_builder` | Their `origin`, in the tree of the release |
 | The kernel of an image, and every package built from the kernel's own source | `target/linux`, in the tree of the release, for each target |
-| `libc` and the other packages of `package/libs/toolchain`, a recipe with no archive of its own | The compiler and the C library, under `toolchain/`, in the tree of the release |
+| `libc` and the other packages of `package/libs/toolchain`, a recipe with no archive of its own; and every program, into which these are compiled or linked | The parts of the toolchain whose code ends in a program: `toolchain/gcc/final`, `toolchain/musl` and `toolchain/fortify-headers`, in the tree of the release. Not the others: the linker and the assembler put no code of their own into a program |
 | What else an image takes out of the Image Builder | The recipe directories recorded for the profile (next) |
 
 **What else an image takes.** `openwrt/lock/image-parts.json`, written by hand from a reading,
@@ -248,6 +251,28 @@ one is not. Whoever adds a profile reads its image recipe for what it takes out 
 Builder's `staging_dir`, and the architect reads it again. A device's boot loader is where a
 file without a licence was found (RFC 018 §1.9).
 
+**What a recipe fetches beside its own source.** OpenWrt's download of a recipe fetches the
+recipe's own source, which OpenWrt's metadata of the tree states for it. A few recipes fetch
+more, for single packages of theirs, and they do so whatever is selected. Such a file is the
+source of those packages and of no other.
+
+| | |
+|---|---|
+| The record | `openwrt/lock/further-downloads.json`, written by hand from a reading of the recipe, as `image-parts.json` is. For each file: `recipe`, `file`, `sha256`, `for` (every package of the recipe whose rules read the file, under any configuration), `read_at` (the revision of the recipe that was read) |
+| Who reads | The architect reads the recipe; the team writes the file from that reading. Which packages a file is for is a fact of the recipe that anyone can read there. Nothing is said in it of a licence |
+| The tool | A file that a recipe's download leaves and that is not the recipe's stated source needs an entry with that recipe, name and SHA-256: without one the tool stops and names the file. With one: when a package of `for` is locked, the file is a source archive like any other; when none is, it is not added to the store and not written into `source.json`, and the run says so |
+| Also stops the tool | An entry whose file no download left; a name in `for` that is no package of that recipe in OpenWrt's metadata. A record that has gone stale is read again, not passed over |
+| Not for | `target/linux` and the recipes under `toolchain/`: they are no packages, OpenWrt's metadata states no source for them, and what their download leaves is their source |
+
+Today, read at the release's revision (`package/kernel/mac80211/broadcom.mk`):
+
+| `file` | `sha256` | `recipe` | `for` | Read where |
+|---|---|---|---|---|
+| `broadcom-wl-4.150.10.5.tar.bz2` | `a9f4e276a4d8d3a1cd0f2eb87080ae89b77f0a7140f06d4e9e2135fc44fdd533` | `feeds/base/kernel/mac80211` | `kmod-b43` | The download `b43`; unpacked only in the install rule of `kmod-b43` |
+| `broadcom-wl-5.100.138.tar.bz2` | `f1e7067aac5b62b67b8b6e4c517990277804339ac16065eb13c731ff909ae46f` | `feeds/base/kernel/mac80211` | `kmod-brcmsmac`, `kmod-b43` | The download `brcmsmac`, unpacked only in the install rule of `kmod-brcmsmac`; and the download `b43` names the same file when `kmod-b43` is selected with its default firmware |
+
+Neither package is locked, so neither archive is held.
+
 **Measure first.** Make the set once, into a scratch directory, before anything is written to
 last. Put the figures in the report (*The source set*), with every archive and the recipes that
 fetched it, and hand them to the architect. Nothing is published before the architect has read
@@ -262,13 +287,14 @@ these is met. Then stop and report.
 | A fetched archive for which the recipe it was fetched for gives no SHA-256 | It was not checked against anything |
 | `version.buildinfo` of a target does not state the lock's `target_revision`, or that short form abbreviates no commit of the branch, or more than one | The first tree would not be the right one |
 | The configuration cannot be made to select the lock's packages and no others | The set would again be more than the source |
+| A recipe's download leaves a file that is not the recipe's stated source and has no entry in `further-downloads.json` | Nobody has read what it is the source of |
 
-For orientation, from the first set and the architect's reading of the recipes: some 48
-archives and 1.0 GB, of which the firmware collection of the three x86 firmware packages is
-673 MB; about 370 public files. These four of the first set are expected to be absent, and the
-report says of each whether it is: `broadcom-wl-5.100.138.tar.bz2`,
-`mt7621_stage_sram_noprint.bin`, `linux-firmware-20260221.tar.xz`,
-`intel-microcode_3.20251111.1.tar.xz`.
+Measured by the team on 2026-12-30: 49 archives, 368 public files, 1.15 GB; the configuration
+selected the lock's packages and no others; of the four archives of the first set that were
+expected to be absent, three were, and `broadcom-wl-5.100.138.tar.bz2` was not. With the record
+of further downloads and the hardening headers the set is expected to be: 48 archives (the two
+Broadcom archives out, `fortify-headers-1.1.tar.zst` in), 367 public files. The report says
+whether it is.
 
 **The record.** `openwrt/lock/source.json`, written by the tool and never by hand.
 
@@ -288,7 +314,7 @@ places its recipes name (ENK-BUILD-014).
 | 1 | **The trees.** Fetches each commit from OpenWrt's repository and writes it with `git -c tar.umask=0022 archive --format=tar --prefix=openwrt-<commit>/ <commit>`. Made twice, the bytes are the same: show it. (Tried by the architect with the two commits of the present lock: about 64 MB each) |
 | 2 | **The targets' records.** Fetches the three files of each target from the release's download tree and checks `version.buildinfo` against the lock |
 | 3 | **The configuration.** In each tree, unpacked, for each target: a configuration made by the tool, which selects the target, the lock's profiles of that target and the packages the lock names for them, and no other package. After OpenWrt's own completion of it, the tool compares what is selected with the lock, and stops at a package the lock does not name. It is **not** OpenWrt's `config.buildinfo`: that one selects every package there is, and under it a recipe fetches archives for packages the lock does not hold. `config.buildinfo` stays in the record, as how OpenWrt built the files |
-| 4 | **The archives.** For each recipe of the table *What the source is of*: for a package of the feed, first the comparison of versions, in the form the package file carries, as OpenWrt's own metadata of the tree gives it; then OpenWrt's own download of that one recipe, into a download directory that is empty before it, with its exit status checked. Every file it leaves is a source archive of that recipe, and the record says so. There is no download of everything. A few programs of the host are compiled first (`flock`, `zstd` and what they need, and what the configuration step builds); nothing for a target |
+| 4 | **The archives.** For each recipe of the table *What the source is of*: for a package of the feed, first the comparison of versions, in the form the package file carries, as OpenWrt's own metadata of the tree gives it; then OpenWrt's own download of that one recipe, into a download directory that is empty before it, with its exit status checked. The recipe's stated source is a source archive of that recipe, and the record says so; any other file it leaves goes by the record of further downloads. There is no download of everything. A few programs of the host are compiled first (`flock`, `zstd` and what they need, and what the configuration step builds); nothing for a target |
 | 5 | **The notices.** For every locked package that needs a notice (below): it has an entry in `notices.json`. For every entry: the archive it names is in the record, and the notice file is byte for byte the named files of that archive. Stops otherwise, naming the package |
 | 6 | Adds every file to the store directory with `store.sh add` and writes `source.json`. A second run over the same lock writes the same file |
 
@@ -297,10 +323,13 @@ steps so that only the last one's exit status is left: a run ended well with an 
 152 MB missing. That download is not used any more. Its lesson stays in row 4: every download
 is checked by its own exit status, and an archive counts only with the SHA-256 its recipe gives.
 
-A recipe can name more archives than its download then fetches: the recipe of the wireless
-stack names firmware of another maker, for packages the lock does not hold. Under the
-configuration of row 3 OpenWrt's build does not fetch them. Do not take an archive because a
-recipe names it; take what the download leaves.
+*Corrected 2026-12-30.* This paragraph said that the recipe of the wireless stack does not
+fetch another maker's firmware under the configuration of row 3. The architect had read that
+recipe wrongly: only the choice of the firmware's version depends on what is selected, the
+download does not. The team's measurement showed it, and the record of further downloads above
+is what follows from it. Do not take an archive because a recipe names it, and do not take one
+only because a download left it: the recipe's stated source, and beside it what the record
+says is for a locked package.
 
 OpenWrt's build checks each archive against the SHA-256 of its recipe as it fetches. Do not
 replace that check by one of your own, and do not fetch an archive in any other way.
@@ -360,7 +389,10 @@ licence and for one that states one and installs a file under `/lib/firmware`; n
 package with only a directory there; the refusal when the notice file
 differs from the archive's member by one byte; the refusal of `publish` at the limit; `check`
 failing on a missing source file as on a missing package, and passing without a build archive;
-`check --whole` failing without one; `publish` of a lock that names a build archive, after
+`check --whole` failing without one; a further download without its entry, which stops the
+tool; one for a locked package, which is recorded; one for no locked package, which is in
+neither the store nor the record; an entry whose file no download left; `publish` of a lock
+that names a build archive, after
 which no asset has its hash, and its stop when it is handed one to send; the refusal of a
 profile without an entry in `image-parts.json`; the record naming, for each archive, the recipe
 that fetched it. For `publish`: an upload answered with

@@ -80,8 +80,9 @@ Handed to the architect as soon as it is measured, before the rest of the step.
 | Archives for which no recipe gave a SHA-256 | |
 | Archives fetched for recipes of both trees; for recipes of the tree of the feed only | |
 | Packages the configuration selected that the lock does not name, for each tree and target | |
-| Of the four archives the handoff expects to be absent: is each? | |
-| Was one of the five stops met? | |
+| Files a recipe's download left beside its stated source: each with its entry, and held or not | |
+| The set against the handoff's expectation (archives, public files) | |
+| Was one of the six stops met? | |
 
 Every source archive.
 

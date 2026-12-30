@@ -246,8 +246,9 @@ as the files: by hash, in the store, public.
 |---|---|
 | OpenWrt's source tree | One archive for each revision the lock names: the revision of the point release, and the bound for the feed's packages. Each is made from OpenWrt's repository by a command the document states, so that anyone can make the same bytes and compare |
 | The build configuration | OpenWrt's own record of the build of each target: `config.buildinfo`, `feeds.buildinfo`, `version.buildinfo` |
-| The source archives | For every locked package, and for what an image takes out of the Image Builder: every archive that OpenWrt's own build fetches for its recipe, in the tree it was built at. Each recipe is fetched by itself, under a configuration that selects the lock's packages and nothing more, and the record says which recipe fetched which archive. With them the kernel's archive, and the compiler's and the C library's, from which `libc` and its like are built |
-| What is not held | An archive that is the source of nothing the project passes on. A recipe can name archives for packages the lock does not hold; under that configuration OpenWrt's build does not fetch them |
+| The source archives | For every locked package, and for what an image takes out of the Image Builder: the source archive of its recipe, fetched by OpenWrt's own build in the tree it was built at. Each recipe is fetched by itself, under a configuration that selects the lock's packages and nothing more, and the record says which recipe fetched which archive. With them the kernel's archive, and those parts of the toolchain whose code is compiled or linked into every program: the compiler, the C library and the hardening headers |
+| What a recipe fetches beside its own source | Some recipes fetch a further archive for single packages of theirs, whatever is selected: the recipe of the wireless stack fetches two archives of another maker's firmware, for two drivers. For each such archive the lock records which packages it is for, from a reading of the recipe. It is held when one of them is locked, and not otherwise. The tool stops at a further archive that has no such record |
+| What is not held | An archive that is the source of nothing the project passes on |
 | Where | In the input store, each file under its SHA-256. A release of the store holds the packages and their source side by side |
 | The record | `openwrt/lock/source.json`, beside the lock: every source file with its name and its SHA-256. The store's tool treats these files as it treats every other: it checks them, lists them and publishes them |
 | Who reads upstream | The relock, as for the files (rule 3). No build reads a source file |
@@ -340,9 +341,10 @@ source file of its lock, and the offline place for every file the lock names.* *
 **ENK-BUILD-016 (new).** *For every lock, the input store shall hold the source of every
 program of OpenWrt that the project passes on, in the store or in an image: OpenWrt's source
 tree at each revision the lock names, OpenWrt's record of the build configuration of each
-target, and every archive that OpenWrt's build fetches for the recipe of a locked package, for
-the kernel, and for whatever else an image takes out of the Image Builder, each under its
-SHA-256. It shall hold no archive that is the source of none of these. The source shall be
+target, and the archives that OpenWrt's build fetches as the source of a locked package, of the
+kernel, of the parts of the toolchain that are compiled or linked into programs, and of
+whatever else an image takes out of the Image Builder, each under its SHA-256. It shall hold no
+archive that is the source of none of these. The source shall be
 public with the store's first file. A package that states no licence, or that installs a file
 among the firmware files, shall be locked only with its notice in the repository.*
 *Verification:* the store's check; inspection.
