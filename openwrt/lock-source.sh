@@ -36,6 +36,8 @@ LOCK_DIR="$ROOT/openwrt/lock"
 WORK="$CACHE/source"
 record() { python3 "$ROOT/openwrt/source_record.py" "$@"; }
 stop() { echo "source: $1" >&2; exit 1; }
+# target_dir ramips/mt7621 -> ramips-mt7621
+target_dir() { echo "${1//\//-}"; }
 # No configuration of this computer's git may change what is fetched or how a tree is written.
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 
@@ -50,7 +52,7 @@ fact() { awk -F'\t' -v k="$1" '$1 == k { print $2 }' <<< "$facts"; }
 BRANCH=$(fact branch)
 TARGET_REVISION=$(fact target_revision)
 BOUND=$(fact feed_revision_not_later_than)
-DOWNLOADS=$(lock_value "['openwrt']['downloads']")
+DOWNLOADS=$(lock_value "['openwrt']['read_from']")
 targets=$(record targets "$LOCK_DIR")
 
 # ----- the notices that are needed --------------------------------------------------------------

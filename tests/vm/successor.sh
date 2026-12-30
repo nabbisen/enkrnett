@@ -23,7 +23,6 @@ VERSION=${2:?VERSION}
 OUT=${3:?OUT_DIR}
 BROKEN=${4:-}
 mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
-SDK_CACHE="${ENKRNETT_SDK_DIR_X86:-$CACHE/x86_64}"
 LOG="$OUT/successor.log"; : > "$LOG"
 
 echo "## the daemon as version $VERSION"
@@ -35,8 +34,7 @@ DAEMON="$TARGET_DIR/x86_64-unknown-linux-musl/release/enkrnettd"
 [ -d "$ROOT/ui/dist" ] || { echo "build the UI first (ui/: npm run build)"; exit 1; }
 
 echo "## the package with the pinned SDK"
-SDK_DIR=$(ls -d "$SDK_CACHE"/openwrt-sdk-* 2>/dev/null | head -1 || true)
-[ -n "$SDK_DIR" ] || { echo "no SDK in $SDK_CACHE: run tests/vm/package.sh first"; exit 1; }
+SDK_DIR=$(sdk x86/64)
 PRE="$OUT/prebuilt"
 rm -rf "$PRE"; mkdir -p "$PRE/ui" "$PRE/profiles" "$PRE/keys"
 cp "$DAEMON" "$PRE/enkrnettd"

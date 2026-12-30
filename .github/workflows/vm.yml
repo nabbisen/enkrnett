@@ -49,16 +49,18 @@ jobs:
         run: npm ci && npm run build
       - name: Build the static x86-64 daemon
         run: RUSTFLAGS="-C target-feature=+crt-static" cargo build --release -p enkrnettd --target x86_64-unknown-linux-musl
-      - name: Cache the Image Builder, the x86/64 SDK and the mirror of the locked packages
-        uses: actions/cache@v4
-        with:
-          path: |
-            openwrt/.cache/ib/x86-64
-            openwrt/.cache/x86_64
-            openwrt/.cache/mirror
-          key: openwrt-x86-${{ hashFiles('openwrt/lock/**') }}
       - name: Build the test VM image
         run: tests/vm/image.sh "$RUNNER_TEMP/vm"
+      - name: Fetch the build archives of the chain from OpenWrt, each by its hash
+        run: |
+          openwrt/fetch-archives.sh image_builder x86/64
+          openwrt/fetch-archives.sh sdk x86/64
+      - name: Block OpenWrt's download host (no package is read from it)
+        run: printf '127.0.0.1 downloads.openwrt.org\n::1 downloads.openwrt.org\n' | sudo tee -a /etc/hosts
+      - name: The block is in force
+        run: |
+          rc=0; curl -sS -o /dev/null --max-time 20 https://downloads.openwrt.org/ || rc=$?
+          [ "$rc" -eq 7 ] || { echo "::error::downloads.openwrt.org is not blocked (curl ended with $rc)"; exit 1; }
       - name: Run the chain
         run: tests/vm/run-all.sh "$RUNNER_TEMP/vm" "$RUNNER_TEMP/vm-logs"
       - name: Stop the VM

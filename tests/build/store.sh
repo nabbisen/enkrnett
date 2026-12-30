@@ -32,16 +32,16 @@ printf 'a package\n' > "$T/files/one.apk"
 SDK=$(sha_of "$T/files/sdk.tar.zst"); IB=$(sha_of "$T/files/ib.tar.zst"); ONE=$(sha_of "$T/files/one.apk")
 UP=https://upstream.invalid/releases/0
 cat > "$ROOT/openwrt/lock/inputs.json" <<EOF
-{"format": 1, "openwrt": {"downloads": "$UP", "targets": {"t/a": {
+{"format": 2, "openwrt": {"targets": {"t/a": {
   "sdk": {"url": "$UP/targets/t/a/sdk.tar.zst", "sha256": "$SDK"},
   "image_builder": {"url": "$UP/targets/t/a/ib.tar.zst", "sha256": "$IB"}}}}}
 EOF
 cat > "$ROOT/openwrt/lock/packages/first.json" <<EOF
-{"format": 1, "packages": [{"path": "packages/x/base/one.apk", "sha256": "$ONE"}]}
+{"format": 2, "packages": [{"read_from": "$UP/packages/x/base/one.apk", "sha256": "$ONE"}]}
 EOF
 cat > "$ROOT/openwrt/lock/packages/second.json" <<EOF
-{"format": 1, "packages": [{"path": "packages/x/base/one.apk", "sha256": "$ONE"},
-  {"path": "packages/y/base/one.apk", "sha256": "$ONE"}]}
+{"format": 2, "packages": [{"read_from": "$UP/packages/x/base/one.apk", "sha256": "$ONE"},
+  {"read_from": "$UP/packages/y/base/one.apk", "sha256": "$ONE"}]}
 EOF
 
 # The record of the lock's source files (ENK-BUILD-016): empty here, filled further down.
@@ -120,7 +120,7 @@ expect "index names no path of this host" silent_on "$T"
 expect "index names no build archive" silent_on "$SDK"
 printf 'another package\n' > "$T/two.apk"; TWO=$(sha_of "$T/two.apk")
 cp "$ROOT/openwrt/lock/packages/first.json" "$T/first.json"
-printf '{"format": 1, "packages": [{"path": "packages/x/base/two.apk", "sha256": "%s"}]}' "$TWO" > "$ROOT/openwrt/lock/packages/first.json"
+printf '{"format": 2, "packages": [{"read_from": "https://upstream.invalid/releases/0/packages/x/base/two.apk", "sha256": "%s"}]}' "$TWO" > "$ROOT/openwrt/lock/packages/first.json"
 run store index "$T/store"
 expect "index fails on a hash the store lacks" test "$rc" -ne 0
 expect "index names it" says "lacks $TWO  two.apk"
@@ -130,7 +130,7 @@ cp "$T/first.json" "$ROOT/openwrt/lock/packages/first.json"
 # The index is plain text: a field of it holds no tab, line ending or other such character.
 # odd PATH: the first lock names one package, read from PATH (as JSON writes it).
 odd() {
-  printf '{"format": 1, "packages": [{"path": "%s", "sha256": "%s"}]}' "$1" "$ONE" > "$ROOT/openwrt/lock/packages/first.json"
+  printf '{"format": 2, "packages": [{"read_from": "https://upstream.invalid/releases/0/%s", "sha256": "%s"}]}' "$1" "$ONE" > "$ROOT/openwrt/lock/packages/first.json"
   run store index "$T/store"
 }
 odd 'packages/x/base/o\tne.apk'
@@ -152,10 +152,12 @@ mkdir -p "$T/bin"
 cat > "$T/bin/curl" <<'EOF'
 #!/bin/bash
 url=${!#}
+while [ $# -gt 1 ]; do [ "$1" != -D ] || headers=$2; shift; done
 echo "$url" >> "$FETCHED"
 name=${url#https://store.invalid/release/}
 [ "$name" != "$url" ] || { echo "stand-in: not the store: $url" >&2; exit 6; }
-[ -f "$SERVED/$name" ] || { echo "stand-in: 404 $url" >&2; exit 22; }
+[ -f "$SERVED/$name" ] || { printf 'HTTP/2 302\r\nHTTP/2 404\r\n' > "$headers"; echo "stand-in: 404 $url" >&2; exit 22; }
+[ ! -f "$SERVED/.busy-$name" ] || { printf 'HTTP/2 503\r\n' > "$headers"; echo "stand-in: 503 $url" >&2; exit 22; }
 if [ -f "$SERVED/.fail-$name" ] && [ "$(grep -cFx -- "$url" "$FETCHED")" -le "$(cat "$SERVED/.fail-$name")" ]; then
   head -c 3 "$SERVED/$name"; echo "stand-in: transfer broke off" >&2; exit 18
 fi
@@ -194,9 +196,16 @@ expect "a wrong hash is not tried again" test "$(fetches "$IB")" -eq 1
 
 serve; rm "$SERVED/$ONE"
 mkdir -p "$T/cache/store"; cp "$T/store/$ONE" "$T/cache/store/$ONE"
+: > "$FETCHED"
 run env ENKRNETT_CACHE_DIR="$T/cache" PATH="$T/bin:$PATH" "$REPO/openwrt/store.sh" check https://store.invalid/release
 expect "check takes nothing from a local cache" test "$rc" -ne 0
-expect "check names what the address lacks" says "not answered $ONE"
+expect "a file the store says it has not is missing" says "missing      $ONE  one.apk"
+expect "and is asked for once" test "$(fetches "$ONE")" -eq 1
+
+serve; touch "$SERVED/.busy-$SDK"
+run address
+expect "any other refusal of the host is tried again" test "$rc" -ne 0 -a "$(fetches "$SDK")" -eq 3
+expect "and is not called missing" says "not answered $SDK  sdk.tar.zst"
 
 run store check http://store.invalid/release
 expect "an address that is not https is refused" test "$rc" -eq 2
@@ -207,7 +216,7 @@ cp "$ROOT/openwrt/lock/inputs.json" "$T/inputs.json"
 printf '{' > "$ROOT/openwrt/lock/inputs.json"
 run store check "$T/store"
 expect "check does not pass on a lock it cannot read" test "$rc" -ne 0
-sed 's/"format": 1/"format": 99/' "$T/inputs.json" > "$ROOT/openwrt/lock/inputs.json"
+sed 's/"format": 2/"format": 99/' "$T/inputs.json" > "$ROOT/openwrt/lock/inputs.json"
 run store check "$T/store"
 expect "check does not pass on a lock of an unknown format" test "$rc" -ne 0
 cp "$T/inputs.json" "$ROOT/openwrt/lock/inputs.json"

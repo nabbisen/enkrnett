@@ -12,13 +12,12 @@
 #                                    a difference fails
 #
 # Environment:
-#   ENKRNETT_SDK_DIR  directory that holds (or will hold) the extracted SDK; default openwrt/.cache
+#   ENKRNETT_STORE     the input store to read instead of the lock's: a directory or an https:// address
+#   ENKRNETT_CACHE_DIR where fetched and unpacked files are kept; default openwrt/.cache
 #   RUST_NIGHTLY      overrides the pinned nightly (for local experiments only)
 set -euo pipefail
 
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-LOCK="$ROOT/openwrt/lock/inputs.json"
-CACHE="${ENKRNETT_SDK_DIR:-$ROOT/openwrt/.cache}"
+. "$(dirname "$0")/lib.sh"
 OUT="$ROOT/openwrt/out"
 CHECK=1
 PACKAGE=0
@@ -32,11 +31,9 @@ for arg in "$@"; do
   esac
 done
 
-lock() { python3 -c "import json,sys; d=json.load(open('$LOCK')); print(eval('d'+sys.argv[1]))" "$1"; }
+lock() { lock_value "$1"; }
 
 TARGET_KEY=$(lock "['openwrt']['daemon_build_target']")
-SDK_URL=$(lock "['openwrt']['targets']['$TARGET_KEY']['sdk']['url']")
-SDK_SHA=$(lock "['openwrt']['targets']['$TARGET_KEY']['sdk']['sha256']")
 TC_GLOB=$(lock "['openwrt']['toolchain_dir_glob']")
 NIGHTLY="${RUST_NIGHTLY:-$(lock "['rust']['nightly']")}"
 RUST_TARGET=$(lock "['rust']['target']")
@@ -47,19 +44,10 @@ B_DAEMON=$(lock "['budgets_kib']['daemon']")
 B_UI=$(lock "['budgets_kib']['ui']")
 B_EXTRAS=$(lock "['budgets_kib']['extras']")
 
-mkdir -p "$CACHE" "$OUT"
-SDK_TAR="$CACHE/$(basename "$SDK_URL")"
-SDK_DIR=$(ls -d "$CACHE"/openwrt-sdk-* 2>/dev/null | head -1 || true)
-if [ -z "$SDK_DIR" ]; then
-  if [ ! -f "$SDK_TAR" ]; then
-    echo "fetching SDK: $SDK_URL"
-    curl -fsSL -o "$SDK_TAR" "$SDK_URL"
-  fi
-  echo "$SDK_SHA  $SDK_TAR" | sha256sum -c - || { echo "SDK checksum mismatch (ENK-BUILD-007)"; exit 1; }
-  tar -C "$CACHE" --zstd -xf "$SDK_TAR"
-  SDK_DIR=$(ls -d "$CACHE"/openwrt-sdk-* | head -1)
-fi
+mkdir -p "$OUT"
+SDK_DIR=$(sdk "$TARGET_KEY")
 echo "SDK: $SDK_DIR"
+echo "inputs: $(store_way)"
 
 export STAGING_DIR="$SDK_DIR/staging_dir"
 TC=$(ls -d "$STAGING_DIR"/$TC_GLOB | head -1)/bin

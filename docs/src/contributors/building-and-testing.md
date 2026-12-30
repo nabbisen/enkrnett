@@ -8,7 +8,7 @@ For contributors. The operator never does any of this.
 |---|---|
 | Rust | 1.85 or later (edition 2024); the workspace pins nothing newer |
 | mdBook | any recent, for this book |
-| OpenWrt SDK and Image Builder 25.12.5 | Fetched and verified from the lock by the scripts that need them (`openwrt/lib.sh`), into `openwrt/.cache/` |
+| OpenWrt SDK and Image Builder 25.12.5 | Read from OpenWrt by the scripts that need them (`openwrt/lib.sh`), checked against the lock and unpacked under `openwrt/.cache/` |
 
 ## Build and test
 
@@ -23,7 +23,7 @@ The integration tests start the daemon in-process on an ephemeral port against t
 and drive it over TCP; they take about two seconds.
 
 The build's own tools have tests of their own, one script each under `tests/build/`
-(`tests/build/store.sh`, `publish.sh`, `record.sh`, `source.sh`); they need no network, and CI runs them with none.
+(`tests/build/store.sh`, `fetch.sh`, `publish.sh`, `record.sh`, `source.sh`); they need no network, and CI runs them with none.
 
 ## Run the daemon against the mock platform
 
@@ -73,7 +73,7 @@ openwrt/build-mips.sh --package --twice   # and build the daemon again elsewhere
 Needs the pinned nightly with `rust-src` (`rustup toolchain install nightly-2026-11-21 --component
 rust-src`, the date is in `openwrt/lock/inputs.json`), `zstd`, `xz`, and `squashfs-tools` for
 the real squashfs figure (without it the script estimates with xz and says so). The SDK (about
-100 MB) is cached in `openwrt/.cache/`; `ENKRNETT_SDK_DIR` points at an existing one. Output:
+100 MB) comes from OpenWrt, or from a store you name (below). Output:
 `openwrt/out/enkrnettd`, `openwrt/out/sizes.json`, and the `.apk`.
 
 ## The release images from the lock
@@ -86,10 +86,21 @@ openwrt/lock-packages.sh elecom_wrc-1167gst2 --apk openwrt/out/enkrnett-0.2.0-r1
 openwrt/lock-source.sh STORE-DIR   # after a relock: the source of the new lock, into lock/source.json and the store directory
 ```
 
-The Image Builders (about 100 MB each) land in `openwrt/.cache/ib/<target>/`, the locked packages
-in `openwrt/.cache/mirror/`; `ENKRNETT_MIRROR` names the project's pinned mirror instead of the
-release's download tree. Needs `zstd`, `patch`, `python3`, `curl`. The whole procedure of a
-release, including the signing host's part, is [Releasing](./releasing.md).
+Needs `zstd`, `patch`, `python3`, `curl`. The whole procedure of a release, including the signing
+host's part, is [Releasing](./releasing.md).
+
+### Where a build's files come from
+
+Each file of a build is read by the SHA-256 the lock gives it, from one place. A package comes from
+the project's **input store**, the address in `openwrt.store` of `openwrt/lock/inputs.json`; an
+Image Builder or SDK comes from OpenWrt, at the URL in the lock. `ENKRNETT_STORE`, a directory or an
+`https://` address, takes the place of both: it has to be a whole store, with the Image Builders and
+SDKs, which the project's public store does not hold. A file that is missing or has other bytes stops
+the build and is named. What was fetched stays in `openwrt/.cache/store/<hash>` and is used again
+only while its bytes have that hash; an archive is unpacked under a directory named by its hash
+(`openwrt/.cache/ib/`, `sdk/`). `ENKRNETT_CACHE_DIR` moves the whole cache. To build with no
+network, fill a directory with `openwrt/store.sh add DIR FILE...`, check it with
+`openwrt/store.sh check --whole DIR`, and name it in `ENKRNETT_STORE`.
 
 ## The OpenWrt virtual machine
 
@@ -105,8 +116,7 @@ and a first-boot script (`tests/vm/files/etc/uci-defaults/80-enkrnett-vm`) that 
 the uplink side and applies the carried wifi-scripts patch of `openwrt/patches`. The Image
 Builder is checked against the lock; the packages come from the 25.12.5 feeds it names. The VM
 directory holds `vm.sh`, `vmssh`, `vmscp`, `vmsh.py` (serial console) and the key; every script
-below takes it as its argument. The measurement VM of RFC 006 (private, `.git-exclude/tmp/m/vm/`)
-has the same layout and works too.
+below takes it as its argument.
 
 ## The claim on the virtual machine
 

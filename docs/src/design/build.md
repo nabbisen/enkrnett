@@ -108,8 +108,8 @@ hash-recorded inputs. What exists, script by script; the procedure is
 
 | File | Records | Changed by |
 |---|---|---|
-| `openwrt/lock/inputs.json` | Per target the Image Builder and SDK archive URL and SHA-256; the release's download tree (`openwrt.downloads`); the Rust nightly, target, `build-std` flags; the Node major; the squashfs settings; the budgets; where the other locks are | Hand, on purpose |
-| `openwrt/lock/packages/<profile>.json` | Every OpenWrt package the image of that profile installs: name, version, path under the download tree, SHA-256; the three packages the Image Builder archive carries itself (`base-files`, `kernel`, `libc`), covered by the archive's hash. For each of them `origin` (the directory of the package's recipe) and `license`, as the package states them (`null` where it states none); `read_on`, the day the feed was read; and `source`: the branch, the point release's revision, the last commit of the branch not after the end of `read_on` (UTC), and the revisions of any other feed a locked file comes from. For the source offer | `openwrt/lock-packages.sh PROFILE --apk ENKRNETT.apk`: the pinned Image Builder resolves the profile's set (`make manifest`, reading the live feeds this once), each resolved package is fetched from the feed that lists it and hashed. A library the feed lists under its plain name and ships with an ABI suffix (`libubox` → `libubox20260213-….apk`) is matched by the suffix rule |
+| `openwrt/lock/inputs.json` | Per target the Image Builder and SDK archive: the URL at OpenWrt and the SHA-256; the input store's address (`openwrt.store`) and the release's download tree (`openwrt.read_from`, read by the relock only); the Rust nightly, target, `build-std` flags; the Node major; the squashfs settings; the budgets; where the other locks are | Hand, on purpose |
+| `openwrt/lock/packages/<profile>.json` | Every OpenWrt package the image of that profile installs: name, version, SHA-256 and the address it was read from; the three packages the Image Builder archive carries itself (`base-files`, `kernel`, `libc`), covered by the archive's hash. For each of them `origin` (the directory of the package's recipe) and `license`, as the package states them (`null` where it states none); `read_on`, the day the feed was read; and `source`: the branch, the point release's revision, the last commit of the branch not after the end of `read_on` (UTC), and the revisions of any other feed a locked file comes from. For the document that says where the source is | `openwrt/lock-packages.sh PROFILE --apk ENKRNETT.apk`: the pinned Image Builder resolves the profile's set (`make manifest`, reading the live feeds this once), each resolved package is fetched from the feed that lists it and hashed. A library the feed lists under its plain name and ships with an ABI suffix (`libubox` → `libubox20260213-….apk`) is matched by the suffix rule |
 | `Cargo.lock`, `ui/package-lock.json`, `openwrt/patches/*.patch` | The Rust and npm dependency trees; the carried fixes | Committed with the tree |
 
 The project's own package, `enkrnett`, is not in the package lock: it is what the release builds,
@@ -118,13 +118,13 @@ from the lock's toolchain.
 ### The image build (`openwrt/build-image.sh`; ENK-BUILD-008, 010; ENK-RLS-002)
 
 ```text
-openwrt/build-image.sh PROFILE --apk ENKRNETT.apk [--out DIR] [--files DIR] [--add PKGS] [--drop PKGS] [--live] [--twice] [--version V]
+openwrt/build-image.sh PROFILE --apk ENKRNETT.apk [--out DIR] [--files DIR] [--add PKGS] [--drop PKGS] [--twice] [--version V]
 ```
 
 | Step | What happens |
 |---|---|
-| The Image Builder | Fetched by the lock's URL into `openwrt/.cache/ib/<target>/`, checked against the lock's SHA-256, extracted once |
-| The packages | Each file of the package lock fetched by its path from `ENKRNETT_MIRROR` (the project's pinned mirror, RFC 013 §6) or else from the release's download tree, into `openwrt/.cache/mirror/<path>`, checked against the lock's SHA-256 (a mismatch stops the build); copied into the Image Builder's `packages/` directory, which it indexes and signs with its own local key; the `repositories` file emptied, so the Image Builder has no feed to read. `--live` (never for a release) restores the feeds instead, for the test VM's extra packages |
+| The Image Builder | Read from OpenWrt at the lock's URL, or from the store `ENKRNETT_STORE` names, checked against the lock's SHA-256, kept in `openwrt/.cache/store/`, unpacked once under `openwrt/.cache/ib/<hash>/` |
+| The packages | Each file of the package lock asked of the input store (`openwrt.store`, or `ENKRNETT_STORE`) by its SHA-256 (a missing file or other bytes stop the build), copied into the Image Builder's `packages/` directory under its own name, which the Image Builder indexes and signs with its own local key; the `repositories` file emptied, so the Image Builder has no feed to read |
 | The carried patches | Each patch header names the installed file and its package (`Installed file: /usr/share/ucode/wifi/ap.uc (package wifi-scripts)`). The file is extracted from the locked package with the Image Builder's own `apk extract`, patched with `patch`, and placed in the image's overlay. A patch that no longer applies stops the build with its removal condition to review (ENK-CFG-004, ENK-REPO-002). The test VM of `tests/vm/image.sh` still applies it at first boot; a release image carries it from the build |
 | The witness | `/usr/share/enkrnett/from-image`, holding the image's name: what tells the daemon it was installed as an image on a target without `/rom` (`platform.md` §11); the package never places it |
 | `make image` | `PROFILE=` the profile's Image Builder name, `PACKAGES=` the profile's removals and additions (`image.packages_remove`, `packages_add`) plus `--add`, minus `--drop`, `FILES=` the overlay; the Image Builder's `SOURCE_DATE_EPOCH` is fixed in its `include/version.mk`, so the result does not depend on the clock |
@@ -149,7 +149,7 @@ asset hashes being content hashes. CI does both on every push (`ci.yml`, jobs `m
 ### The release directory (`openwrt/release-assemble.sh`; ENK-BUILD-012)
 
 Checks that the version is the same in `Cargo.toml`, the package Makefile, `ui/package.json` and
-`tests/browser/package.json`; refuses images built with `--live`; copies the images, manifests and
+`tests/browser/package.json`; copies the images, manifests and
 build reports; writes `SHA256SUMS` and `SHA512SUMS`; copies the lock (`inputs.json`, the package
 locks, `source.json` and the notices, `Cargo.lock`, the UI lock, the patches) with its own sums;
 writes `build-report.md` (the comparison table for the release notes) and `source.md` (below);
@@ -168,7 +168,21 @@ uses; the project does not pass them on. A whole store holds both. `add` puts fi
 directory under their hashes and never overwrites; `check` reads every public file from a store,
 always from the store itself, and names each one that is missing, unreadable or wrong, and
 `check --whole` reads the build archives as well; `index` lists, for every public file and every
-place it was read from, the hash, size, file name and place. The builds do not read the store yet.
+place it was read from, the hash, size, file name and place.
+
+A build reads each file from one place, by the lock's SHA-256 (`openwrt/lib.sh`, the one function
+that fetches, for `build-mips.sh`, `build-image.sh`, `lock-packages.sh`, `lock-source.sh` (the
+Image Builder) and the scripts of `tests/vm`):
+
+| | A package | A build archive |
+|---|---|---|
+| `ENKRNETT_STORE` is not set | The lock's store, `openwrt.store` | OpenWrt, at the entry's `url` |
+| `ENKRNETT_STORE` names a directory or an address | That store | That store, which has to be a whole one |
+
+There is no second place: a file its place does not return stops the build, which names the hash,
+the file and the place. A transfer that fails is tried three times in all; an answer that there is
+no such file, and bytes with a wrong hash, are not asked for again. The build's report says which
+of the two ways it ran.
 
 `publish STORE-DIR REPOSITORY TAG` puts the public files into a release of a GitHub repository:
 
@@ -255,9 +269,16 @@ is not made while a package that states no licence lacks its notice, or a notice
 
 ### The CI job `images`
 
-Needs the `mips` job's package; caches `openwrt/.cache/ib` and `openwrt/.cache/mirror` by the
-hash of `openwrt/lock/**`; builds the two Tier 1 profiles with `--twice`; assembles and uploads
+Needs the `mips` job's package; builds the two Tier 1 profiles with `--twice`; assembles and uploads
 the release directory. The x86-64 profile is built from the lock by the `vm` workflow instead,
 as the successor images of `tests/vm/update-install.sh`, and so is installed and booted on every
 push.
+
+No job keeps a cache of OpenWrt's files: every run reads what it needs, and unpacks it. In the
+jobs `mips` and `images`, a first step brings the build archives of the job from OpenWrt into the
+cache (`openwrt/fetch-archives.sh`); from the next step on OpenWrt's download host is blocked, and a
+step after the block fails the job when that host still answers. So every package is read with the
+host out of reach, from the input store. `vm` does the same from the step after the test VM's image
+is built; that image (`tests/vm/image.sh`) is the one build that still reads OpenWrt's feed of the
+day.
 

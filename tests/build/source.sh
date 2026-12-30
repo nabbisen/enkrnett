@@ -134,8 +134,8 @@ files() {
 }
 files
 echo sdk > "$T/files/sdk.tar.zst"; echo ib > "$T/files/ib.tar.zst"
-# The Image Builder, unpacked, as lib.sh finds it: its apk and the packages inside it.
-IB="$T/cache/ib/t-a/openwrt-imagebuilder-fake"
+# The Image Builder, unpacked under its hash, as lib.sh finds it: its apk and the packages inside it.
+IB="$T/cache/ib/$(sha_of "$T/files/ib.tar.zst")/openwrt-imagebuilder-fake"
 mkdir -p "$IB/staging_dir/host/bin" "$IB/packages"
 printf '%s\n' '#!/bin/bash' '[ "$1" = adbdump ] && cat "$2"' > "$IB/staging_dir/host/bin/apk"
 chmod +x "$IB/staging_dir/host/bin/apk"
@@ -145,11 +145,11 @@ STORE_ADDRESS=https://store.invalid/releases/download/9.9.9-1
 NOTICES="$ROOT/openwrt/lock/notices"
 lock() {
   cat > "$ROOT/openwrt/lock/inputs.json" <<EOF
-{"format": 1, "openwrt": {"baseline": "9.9", "release": "9.9.9", "downloads": "$UP", "store": "$STORE_ADDRESS", "targets": {"t/a": {
+{"format": 2, "openwrt": {"baseline": "9.9", "release": "9.9.9", "read_from": "$UP", "store": "$STORE_ADDRESS", "targets": {"t/a": {
   "sdk": {"url": "$UP/targets/t/a/sdk.tar.zst", "sha256": "$(h sdk.tar.zst)"},
   "image_builder": {"url": "$UP/targets/t/a/ib.tar.zst", "sha256": "$(h ib.tar.zst)"}}}}}
 EOF
-  local head='"format": 1, "target": "t/a", "read_on": "2000-01-02", "source": {"branch": "openwrt-9.9",
+  local head='"format": 2, "target": "t/a", "read_on": "2000-01-02", "source": {"branch": "openwrt-9.9",
     "target_revision": "r1-'${RELEASE:0:10}'", "feed_revision_not_later_than": "'$BOUND'", "feeds": []}'
   local inside='{"name": "kernel", "version": "6.0-r1", "file": "kernel.apk", "origin": "feeds/base/kernel/linux", "license": "GPL-2.0-only"},
   {"name": "base-files", "version": "1", "file": "base-files.apk", "origin": "feeds/base/system/base-files", "license": "GPL-2.0"},
@@ -157,13 +157,13 @@ EOF
   cat > "$ROOT/openwrt/lock/packages/dev.json" <<EOF
 {$head, "profile": "dev", "from_image_builder": [$inside],
  "packages": [
-  {"name": "libone2", "version": "1.0~abcdef01-r1", "path": "packages/x/base/libone2.apk", "sha256": "$(h libone2.apk)", "origin": "feeds/base/libs/one", "license": null},
-  {"name": "onetool", "version": "1.0~abcdef01-r1", "path": "packages/x/base/onetool.apk", "sha256": "$(h onetool.apk)", "origin": "feeds/base/libs/one", "license": "MIT"},
-  {"name": "kmod-x", "version": "1", "path": "targets/t/a/packages/kmod-x.apk", "sha256": "$(h kmod-x.apk)", "origin": "feeds/base/kernel/linux", "license": "GPL-2.0-only"}]}
+  {"name": "libone2", "version": "1.0~abcdef01-r1", "read_from": "$UP/packages/x/base/libone2.apk", "sha256": "$(h libone2.apk)", "origin": "feeds/base/libs/one", "license": null},
+  {"name": "onetool", "version": "1.0~abcdef01-r1", "read_from": "$UP/packages/x/base/onetool.apk", "sha256": "$(h onetool.apk)", "origin": "feeds/base/libs/one", "license": "MIT"},
+  {"name": "kmod-x", "version": "1", "read_from": "$UP/targets/t/a/packages/kmod-x.apk", "sha256": "$(h kmod-x.apk)", "origin": "feeds/base/kernel/linux", "license": "GPL-2.0-only"}]}
 EOF
   cat > "$ROOT/openwrt/lock/packages/other.json" <<EOF
 {$head, "profile": "other", "from_image_builder": [], "packages": [
-  {"name": "onemore", "version": "1.0~abcdef01-r1", "path": "packages/x/base/onemore.apk", "sha256": "$(h onemore.apk)", "origin": "feeds/base/libs/one", "license": "MIT"}]}
+  {"name": "onemore", "version": "1.0~abcdef01-r1", "read_from": "$UP/packages/x/base/onemore.apk", "sha256": "$(h onemore.apk)", "origin": "feeds/base/libs/one", "license": "MIT"}]}
 EOF
   # The further files of libs/one: one is for a locked package among others, one for none.
   printf '{"files": [{"recipe": "feeds/base/libs/one", "file": "held.tar.xz", "sha256": "%s", "for": ["onespare", "onetool"], "read_at": "r1"},

@@ -33,15 +33,15 @@ SDK=$(sha_of "$T/files/sdk.tar.zst"); IB=$(sha_of "$T/files/ib.tar.zst"); ONE=$(
 TA=$(sha_of "$T/files/openwrt-aaaa.tar"); TB=$(sha_of "$T/files/openwrt-bbbb.tar")
 UP=https://upstream.invalid/releases/9.9.9
 cat > "$ROOT/openwrt/lock/inputs.json" <<EOF
-{"format": 1, "openwrt": {"baseline": "9.9", "release": "9.9.9", "downloads": "$UP", "targets": {"t/a": {
+{"format": 2, "openwrt": {"baseline": "9.9", "release": "9.9.9", "store": "https://store.invalid/of-the-lock", "targets": {"t/a": {
   "sdk": {"url": "$UP/targets/t/a/sdk.tar.zst", "sha256": "$SDK"},
   "image_builder": {"url": "$UP/targets/t/a/ib.tar.zst", "sha256": "$IB"}}}}}
 EOF
 cat > "$ROOT/openwrt/lock/packages/first.json" <<EOF
-{"format": 1, "profile": "dev", "read_on": "2000-01-02", "source": {"branch": "openwrt-9.9", "target_revision": "r1-aaaa",
+{"format": 2, "profile": "dev", "read_on": "2000-01-02", "source": {"branch": "openwrt-9.9", "target_revision": "r1-aaaa",
   "feed_revision_not_later_than": "bbbb", "feeds": []},
  "from_image_builder": [{"name": "kernel", "version": "6.0-r1", "file": "kernel.apk", "origin": "feeds/base/kernel/linux", "license": "GPL-2.0-only"}],
- "packages": [{"name": "one", "version": "1.0~1", "path": "packages/x/base/one.apk", "sha256": "$ONE", "origin": "feeds/base/libs/one", "license": null}]}
+ "packages": [{"name": "one", "version": "1.0~1", "read_from": "$UP/packages/x/base/one.apk", "sha256": "$ONE", "origin": "feeds/base/libs/one", "license": null}]}
 EOF
 # The record of the source files, and the notice of the package that states no licence. The public
 # files are three: the package and the two trees; the records and the archive are the package's

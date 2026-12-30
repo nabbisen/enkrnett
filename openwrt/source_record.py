@@ -65,7 +65,7 @@ def package_locks(lock_dir):
 
 def from_feed(package):
     """Read from the series' package feed, not from a target's directory or an Image Builder."""
-    return package.get("path", "").startswith("packages/")
+    return "/targets/" not in package["read_from"]
 
 
 def recipe_dir(package):

@@ -7,9 +7,8 @@
 #
 #   --out DIR        where the images go (default openwrt/out/images)
 #   --files DIR      an overlay copied into the image's root (the VM tests' ssh key and such)
-#   --add "PKGS"     packages beyond the profile's (they must be in the lock, or use --live)
+#   --add "PKGS"     packages beyond the profile's (they must be in the lock)
 #   --drop "PKGS"    packages of the profile's set left out (the deliberately broken successor)
-#   --live           the live feeds instead of the lock; never for a release
 #   --twice          build a second time and compare: the result goes into the report
 #   --version V      the version in the file names (default: the one in the package's name)
 #
@@ -17,15 +16,15 @@
 # kind of the profile when the Image Builder makes one (factory), the package manifest, and
 # enkrnett-VERSION-BASELINE-PROFILE.build.json with sizes, hashes and the comparison.
 #
-# The mirror: each locked package is fetched by its path from ENKRNETT_MIRROR when set (the
-# project's pinned mirror, RFC 013 §6), else from the release's download tree, and checked against
-# the lock's SHA-256 either way; a mismatch stops the build. The Image Builder then sees the files
-# in its packages/ directory and an empty repositories file, so it cannot reach a feed.
+# Where a build reads: each locked package from the input store and the Image Builder from OpenWrt,
+# or both from the store that ENKRNETT_STORE names, each by its SHA-256 (openwrt/lib.sh); a file
+# that is missing or has other bytes stops the build. The Image Builder then sees the files in its packages/
+# directory and an empty repositories file, so it cannot reach a feed.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 PROFILE=${1:?PROFILE}; shift
-APK=""; OUT="$ROOT/openwrt/out/images"; FILES_IN=""; ADD=""; DROP=""; LIVE=0; TWICE=0; VERSION=""
+APK=""; OUT="$ROOT/openwrt/out/images"; FILES_IN=""; ADD=""; DROP=""; TWICE=0; VERSION=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK=$2; shift 2 ;;
@@ -33,10 +32,9 @@ while [ $# -gt 0 ]; do
     --files) FILES_IN=$2; shift 2 ;;
     --add) ADD=$2; shift 2 ;;
     --drop) DROP=$2; shift 2 ;;
-    --live) LIVE=1; shift ;;
     --twice) TWICE=1; shift ;;
     --version) VERSION=$2; shift 2 ;;
-    *) echo "usage: $0 PROFILE --apk ENKRNETT.apk [--out DIR] [--files DIR] [--add PKGS] [--drop PKGS] [--live] [--twice] [--version V]"; exit 2 ;;
+    *) echo "usage: $0 PROFILE --apk ENKRNETT.apk [--out DIR] [--files DIR] [--add PKGS] [--drop PKGS] [--twice] [--version V]"; exit 2 ;;
   esac
 done
 [ -f "$APK" ] || { echo "--apk FILE is needed"; exit 2; }
@@ -46,7 +44,6 @@ IB_PROFILE=$(json_value "$PF" "['image_builder_profile']")
 VENDOR_KIND=$(json_value "$PF" "['install']['vendor_image_kind']")
 FLASH_LIMIT=$(json_value "$PF" "['flash_image_limit_kib']")
 BASELINE=$(lock_value "['openwrt']['baseline']")
-DOWNLOADS=$(lock_value "['openwrt']['downloads']")
 [ -n "$VERSION" ] || VERSION=$(version_of_apk "$APK")
 [ -n "$VERSION" ] || { echo "the package name does not carry a version (enkrnett-VERSION-rN.apk); use --version"; exit 1; }
 PKG_LOCK="$ROOT/openwrt/lock/packages/$PROFILE.json"
@@ -61,34 +58,27 @@ echo "Image Builder: $(basename "$IB")"
 
 # ----- the packages the Image Builder may use ---------------------------------------------------
 rm -f "$IB"/packages/enkrnett-*.apk "$IB/packages/packages.adb"
-if [ "$LIVE" = 1 ]; then
-  echo "packages: the live feeds (not a release build)"
-  cp "$IB/repositories.feeds" "$IB/repositories"
-  # Only the archive's own packages stay beside ours.
-  for f in "$IB"/packages/*.apk; do
-    case "$(basename "$f")" in base-files-*|kernel-*|libc-*) ;; *) rm -f "$f" ;; esac
-  done
-else
-  [ -f "$PKG_LOCK" ] || { echo "no package lock for $PROFILE: openwrt/lock-packages.sh $PROFILE --apk ... (ENK-BUILD-007)"; exit 1; }
-  [ "$(json_value "$PKG_LOCK" "['openwrt_release']")" = "$(lock_value "['openwrt']['release']")" ] || { echo "the package lock is for another OpenWrt release than inputs.json"; exit 1; }
-  [ "$(json_value "$PKG_LOCK" "['image_builder']")" = "$(basename "$IB")" ] || { echo "the package lock was made with another Image Builder than the lock names"; exit 1; }
-  BASE="${ENKRNETT_MIRROR:-$DOWNLOADS}"
-  echo "packages: $(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1]))['packages']))" "$PKG_LOCK") locked files from $BASE, checked against the lock"
-  MIRROR="$CACHE/mirror"
-  for f in "$IB"/packages/*.apk; do
-    case "$(basename "$f")" in base-files-*|kernel-*|libc-*) ;; *) rm -f "$f" ;; esac
-  done
-  # The archive's own three must be the ones the lock saw.
-  python3 -c "import json,sys; [print(p['file']) for p in json.load(open(sys.argv[1]))['from_image_builder']]" "$PKG_LOCK" | while read -r f; do
-    [ -f "$IB/packages/$f" ] || { echo "the Image Builder archive lacks $f, which the lock expects"; exit 1; }
-  done
-  python3 -c "import json,sys; [print(p['path'], p['sha256']) for p in json.load(open(sys.argv[1]))['packages']]" "$PKG_LOCK" | \
-  while read -r path sha; do
-    fetch_checked "$BASE/$path" "$sha" "$MIRROR/$path" || exit 1
-    cp "$MIRROR/$path" "$IB/packages/"
-  done
-  : > "$IB/repositories"
-fi
+[ -f "$PKG_LOCK" ] || { echo "no package lock for $PROFILE: openwrt/lock-packages.sh $PROFILE --apk ... (ENK-BUILD-007)"; exit 1; }
+[ "$(json_value "$PKG_LOCK" "['format']")" = 2 ] || { echo "the package lock is not of format 2"; exit 1; }
+[ "$(json_value "$PKG_LOCK" "['openwrt_release']")" = "$(lock_value "['openwrt']['release']")" ] || { echo "the package lock is for another OpenWrt release than inputs.json"; exit 1; }
+[ "$(json_value "$PKG_LOCK" "['image_builder']")" = "$(basename "$IB")" ] || { echo "the package lock was made with another Image Builder than the lock names"; exit 1; }
+STORE=$(store_place)
+echo "inputs: $(store_way)"
+echo "packages: $(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1]))['packages']))" "$PKG_LOCK") locked files from $STORE, each by its hash"
+for f in "$IB"/packages/*.apk; do
+  case "$(basename "$f")" in base-files-*|kernel-*|libc-*) ;; *) rm -f "$f" ;; esac
+done
+# The archive's own three must be the ones the lock saw.
+python3 -c "import json,sys; [print(p['file']) for p in json.load(open(sys.argv[1]))['from_image_builder']]" "$PKG_LOCK" | while read -r f; do
+  [ -f "$IB/packages/$f" ] || { echo "the Image Builder archive lacks $f, which the lock expects"; exit 1; }
+done
+# The Image Builder needs the file's own name: the last part of where it was read from.
+python3 -c "import json,sys; [print(p['sha256'], p['read_from'].rsplit('/', 1)[-1]) for p in json.load(open(sys.argv[1]))['packages']]" "$PKG_LOCK" | \
+while read -r sha name; do
+  file=$(store_file "$sha" "$name") || exit 1
+  cp "$file" "$IB/packages/$name"
+done
+: > "$IB/repositories"
 cp "$APK" "$IB/packages/"
 
 # ----- the overlay: the carried patches, the witness, the caller's files -------------------------
@@ -103,7 +93,6 @@ for p in "$ROOT"/openwrt/patches/*.patch; do
   [ -n "$spec" ] || { echo "$(basename "$p") has no 'Installed file: /path (package NAME)' line"; exit 1; }
   file=${spec% *}; pkg=${spec#* }
   src=$(ls "$IB"/packages/"$pkg"-[0-9]*.apk 2>/dev/null | head -1 || true)
-  if [ -z "$src" ] && [ "$LIVE" = 1 ]; then src=$(ls "$IB"/dl/"$pkg"-[0-9]*.apk 2>/dev/null | head -1 || true); fi
   [ -n "$src" ] || { echo "no package $pkg among the locked files, needed by $(basename "$p")"; exit 1; }
   X=$(mktemp -d)
   "$APK_TOOL" extract --allow-untrusted --destination "$X" "$src" >/dev/null 2>&1 || { echo "cannot extract $src"; exit 1; }
@@ -161,15 +150,16 @@ if [ "$TWICE" = 1 ]; then
   rm -rf "$AGAIN"
 fi
 
-python3 - "$REPORT" "$OUT" "$NAME" "$PROFILE" "$VERSION" "$BASELINE" "$TARGET" "$(basename "$IB")" "$LIVE" "$COMPARED" "$FLASH_LIMIT" <<'EOF'
+python3 - "$REPORT" "$OUT" "$NAME" "$PROFILE" "$VERSION" "$BASELINE" "$TARGET" "$(basename "$IB")" "$COMPARED" "$FLASH_LIMIT" "$(store_way)" <<'EOF'
 import glob, hashlib, json, os, sys
-report, out, name, profile, version, baseline, target, ib, live, compared, limit = sys.argv[1:]
+report, out, name, profile, version, baseline, target, ib, compared, limit, way = sys.argv[1:]
 images = []
 for f in sorted(glob.glob(f"{out}/{name}-*.bin")):
     b = open(f, "rb").read()
     images.append({"file": os.path.basename(f), "size": len(b), "sha256": hashlib.sha256(b).hexdigest(), "sha512": hashlib.sha512(b).hexdigest()})
 doc = {"format": 1, "profile": profile, "version": version, "baseline": baseline, "target": target, "image_builder": ib,
-       "packages_from": "live feeds (not a release build)" if live == "1" else "the lock (openwrt/lock/packages)",
+       "packages_from": "the lock (openwrt/lock/packages)",
+       "inputs_read": way,
        "flash_image_limit_kib": int(limit), "images": images,
        "built_twice_identical": None if compared == "null" else compared == "true"}
 json.dump(doc, open(report, "w"), indent=1); open(report, "a").write("\n")

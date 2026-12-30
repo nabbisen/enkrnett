@@ -110,11 +110,12 @@ diff openwrt/out/release/VERSION/SHA256SUMS <the published SHA256SUMS>
 
 Compare only builds of the same commit: on 2026-11-27 the workstation and the runner gave the
 same bytes for the daemon, the package and every Tier 1 image, and the two comparisons that
-said otherwise had a stale build on one side. The packages come from the release's download tree by the paths the lock records, or from the
-project's pinned mirror when `ENKRNETT_MIRROR` names it (RFC 013 §6); the SHA-256 of every file
-is checked against the lock either way, and the Image Builder is given the files and an empty
-feeds list, so it cannot read a live feed (ENK-BUILD-008). The mirror itself is the tree
-`openwrt/.cache/mirror/` that a build leaves behind: upload it as it is.
+said otherwise had a stale build on one side. Every package comes from the input store (`openwrt.store`) and
+the Image Builder from OpenWrt, or both from the whole store `ENKRNETT_STORE` names, each by the
+SHA-256 in the lock; the Image Builder is given the files and an empty feeds list, so it cannot
+read a live feed (ENK-BUILD-008). The public store holds the project's own copy of the packages and
+their source; the offline place holds the whole store, so a release can be built again when
+OpenWrt's download tree has moved on.
 
 ## 4. On the signing host
 
@@ -161,7 +162,7 @@ then nothing can be published that a device would accept.
 
 | Step | State |
 |---|---|
-| The lock, the mirror path, the image build, the double builds, the report, the release directory, the index draft | In the repository and in CI |
+| The lock, the input store's tool, the image build, the double builds, the report, the release directory, the index draft | In the repository and in CI |
 | The release key | Not made; the owner's act on the signing host |
-| The project site, the mirror host, the index URL in `/etc/config/enkrnett` | Open question 2 of RFC 013; the shipped URL is provisional |
+| The project site, the index URL in `/etc/config/enkrnett` | Open question 2 of RFC 013; the shipped URL is provisional |
 | The Tier 1 images on a unit | Built from the lock in CI and bit-identical; never flashed (the owner's routers) |

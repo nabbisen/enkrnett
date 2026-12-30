@@ -109,8 +109,10 @@ class Lock:
         rows = set()
         for lock in self.locks:
             for package in lock["packages"] + lock["from_image_builder"]:
-                # A package inside an Image Builder has no path: it came with the archive.
-                built = FROM_FEED if package.get("path", "").startswith("packages/") else at_release
+                # Read from the series' feed, or from a target's tree; a package inside an Image
+                # Builder was read from neither, it came with the archive.
+                where = package.get("read_from", "")
+                built = FROM_FEED if where and "/targets/" not in where else at_release
                 rows.add((package["name"], package["version"], package["origin"], package["license"], built))
         return sorted(rows, key=lambda r: (r[0], r[1], r[2], r[3] or "", r[4]))
 
