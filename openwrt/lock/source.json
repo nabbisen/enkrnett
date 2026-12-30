@@ -1,6 +1,6 @@
 {
  "format": 1,
- "comment": "The source of what the input store holds (ENK-BUILD-016; RFC 018 \u00a71.9): OpenWrt's source tree at each revision the package locks name, OpenWrt's record of each target's build, and every source archive that OpenWrt's own download fetched for a recipe of a locked file, with the recipes that fetched it. Written by openwrt/lock-source.sh and never by hand. No build reads these files.",
+ "comment": "The source of what the input store holds (ENK-BUILD-016; RFC 018 \u00a71.9): OpenWrt's source tree at each revision the package locks name, OpenWrt's record of each target's build, and the source archives that OpenWrt's own download fetched for a recipe of a locked file (the recipe's stated source, and what openwrt/lock/further-downloads.json says is for a locked package), with the recipes that fetched them. Written by openwrt/lock-source.sh and never by hand. No build reads these files.",
  "repository": "https://git.openwrt.org/openwrt/openwrt.git",
  "trees": [
   {
@@ -89,26 +89,6 @@
    ]
   },
   {
-   "file": "broadcom-wl-4.150.10.5.tar.bz2",
-   "sha256": "a9f4e276a4d8d3a1cd0f2eb87080ae89b77f0a7140f06d4e9e2135fc44fdd533",
-   "fetched_for": [
-    {
-     "tree": "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
-     "recipe": "feeds/base/kernel/mac80211"
-    }
-   ]
-  },
-  {
-   "file": "broadcom-wl-5.100.138.tar.bz2",
-   "sha256": "f1e7067aac5b62b67b8b6e4c517990277804339ac16065eb13c731ff909ae46f",
-   "fetched_for": [
-    {
-     "tree": "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
-     "recipe": "feeds/base/kernel/mac80211"
-    }
-   ]
-  },
-  {
    "file": "busybox-1.37.0.tar.bz2",
    "sha256": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4",
    "fetched_for": [
@@ -175,6 +155,16 @@
     {
      "tree": "b96479146011e778e634a4fb6dd27d1573aead4a",
      "recipe": "feeds/base/network/config/firewall4"
+    }
+   ]
+  },
+  {
+   "file": "fortify-headers-1.1.tar.zst",
+   "sha256": "f2ce18b031aecbf43d18142941ece7c90691a8b4e96fbb1d5af94f24e5572dad",
+   "fetched_for": [
+    {
+     "tree": "f5dae5ece4805730c5e2850f8aa84765af2f6b32",
+     "recipe": "toolchain/fortify-headers"
     }
    ]
   },
