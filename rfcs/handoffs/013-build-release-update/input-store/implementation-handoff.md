@@ -25,7 +25,9 @@ as one that states no licence does; four more notices (step 2a). And after the t
 measurement of the same day, which showed a sentence of this package to be wrong: what a recipe
 fetches beside its own source is recorded and held only for a locked package; the hardening
 headers of the toolchain are part of the source (step 2a). And before the first publication:
-what people read is plain text, whatever a file of somebody else holds (step 2a; step 4).
+what people read is plain text, whatever a file of somebody else holds (step 2a; step 4). And
+after the branch's workflows met a slow host at OpenWrt (2026-12-31): a transfer that breaks off
+is continued, and the step that fetches has a time limit of its own (step 3).
 **Size.** L, in six steps, with one hand-over in the middle that is not the team's.
 **Report.** [report-template.md](./report-template.md). **Accepted when.**
 [acceptance-qa-checklist.md](./acceptance-qa-checklist.md).
@@ -504,6 +506,22 @@ build archive, the message also says that a store named there has to be a whole 
 the project's public store is not. Whatever the place, a file is used only when its SHA-256 is
 the lock's. The build's report says which of the two ways it ran.
 
+**A transfer that breaks off is continued.** Added 2026-12-31, after the branch's workflows met
+OpenWrt's download host on two slow days: connections stopped giving bytes, and each new attempt
+began a file of 200 to 285 MB again from its first byte.
+
+| # | What |
+|---|---|
+| 1 | A transfer from an `https://` address into a file that breaks off is continued from the byte it reached, in the same call. Nothing is kept between calls: the partial file is the call's own and is removed when the call ends |
+| 2 | The call gives up after as many attempts in a row that added no byte as a transfer is tried in all. An attempt that added bytes does not count |
+| 3 | A host that answers a continued request with the whole file, or that cannot give the range, is asked for the file again from its first byte. Nothing is appended to bytes it does not continue |
+| 4 | Unchanged: an answer that there is no such file ends the call at once; the SHA-256 decides at the end, and bytes with a wrong hash are not fetched again |
+| 5 | Each continuation writes one line to standard error, with the file's name and the bytes it has |
+| 6 | It is one function for "an address into a file": the function of row 1 of the scripts uses it, and the relock's own fetches. `check` with an address stays as it is: it hashes the stream and always reads the whole file |
+
+This changes how often a file is asked for, and nothing of where it is read or of what is
+accepted.
+
 After this step no script but `openwrt/lock-packages.sh` and `tests/vm/image.sh` contains an
 address from which a file of a build could be fetched: OpenWrt's download host, a feed, a copy
 of either. The addresses of the build archives are in the lock, and a script reads them there. Where OpenWrt's *source* is to be found is not such an address: the
@@ -518,9 +536,16 @@ image is still assembled from the feed of the day, and comes under the lock in p
 |---|---|
 | 1 | In the jobs `mips` and `images` of `ci.yml`, a first step fetches the build archives the job needs, with the function of the scripts and no fetch of its own (suggested: one command that brings the build archives of the named targets into the cache and does nothing else). From the next step on OpenWrt's download host is unreachable, by a means that makes a fetch from it fail at once. In `vm.yml` the same holds from the step after `tests/vm/image.sh` on, and every build archive the workflow needs is fetched before that |
 | 2 | In each of the three places a step follows that tries that host and **fails the job when it answers**. It stays: a block that is not in force must not pass unseen |
-| 3 | The caches of OpenWrt's files and trees are removed (`ci.yml:110–114, 137–143`; `vm.yml:52–59`). Every run fetches what it reads, the packages from the store and the build archives from OpenWrt, and unpacks it. A cache is what hid the hole this package closes; without one, every push shows that the store answers for what a build reads |
+| 3 | The caches of OpenWrt's files and trees are removed (`ci.yml:110–114, 137–143`; `vm.yml:52–59`). Every run fetches what it reads, the packages from the store and the build archives from OpenWrt, and unpacks it. A cache is what hid the hole this package closes; without one, every push shows that the store answers for what a build reads. For the build archives there is a second reason, and ENK-BUILD-008 says it as a requirement: whoever can open a pull request against a repository can read the caches of its trunk (GitHub's documentation, read 2026-12-31), so a cache of an Image Builder or an SDK would hand on what the project does not pass on (D-27) |
 | 4 | No job holds a credential for the store |
 | 5 | Every package is read after the block of row 1 is in force. That is the proof that none comes from OpenWrt |
+| 6 | Each step that fetches build archives has a time limit of its own (30 minutes, or another figure with its reason in the report). A slow host fails that step and no later one: a job cut in a later step reads as a fault of the commit |
+
+A job that fails at the step of row 1 has not judged the commit. RFC 018 §1.9 foresaw the day:
+"A day on which that server does not answer is a red day in CI." The job is run again when the
+host answers; nothing is changed or reverted for it. `building-and-testing.md` says so. Each such
+day is recorded in the upstream watch, and whether the requirement should change is weighed on
+that record, not on one day.
 
 Show the step of row 2 failing once, locally: run it where the host is reachable. A job that
 can run its build with no network at all once its files are fetched does more than row 1 asks,

@@ -46,6 +46,19 @@ that something was reported, and reading it is still done here.
 
 Newest first. An entry says what was read, what was found, and what fired.
 
+### 2026-12-31 — OpenWrt's download host is slow, and CI reads it on every run
+
+**Read.** The logs of `ci` and `vm` on the branch that makes builds read the input store (pull
+request 1), three attempts and two; three range requests of 4 MiB to `downloads.openwrt.org`
+from the maintainer's workstation at 23:19 UTC on 2026-12-30; GitHub's documentation of caches
+in workflows.
+
+| # | Found | Means | Fires |
+|---|---|---|---|
+| 1 | On 2026-12-30 and 31 connections to the host stopped giving bytes for a minute at a time; fetches of the Image Builder and SDK archives (201 to 285 MB) failed after three attempts in two jobs, and took 28 and 52 minutes where they passed. From the workstation: 115 to 145 KB/s, each range answered `206`; the development team measured 54 KB/s to 19 MB/s over the two days | Since builds read the two archives from OpenWrt on every run (RFC 018 §1.9, D-27), a slow day there is a red day in CI with nothing wrong in the commit. The RFC foresaw the day the host does not answer; a host that answers slowly is the same day | Package `013 / input-store`, step 3: a transfer that breaks off is continued, and the step that fetches has a time limit of its own, so that the red names its cause |
+| 2 | Whoever can open a pull request against a repository can read the caches of its trunk (GitHub's documentation) | A cache of the two archives in CI would pass on what the project decided not to pass on. ENK-BUILD-008 stays as it is: CI keeps no copy between runs | Nothing. Recorded so that the question is not asked again without this |
+| 3 | Days on which a job of the trunk failed at the step that fetches the build archives: none yet (the step reaches the trunk with step 3) | — | Each such day gets a line here. If they turn out to be common, a change of ENK-BUILD-008 goes to the owner with this record |
+
 ### 2026-12-29 — what the package tree of a point release is
 
 **Read.** The listing of `downloads.openwrt.org/releases/`; the feed indexes of
