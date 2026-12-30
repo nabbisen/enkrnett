@@ -15,6 +15,7 @@
 | `lock/packages/` | One package lock per profile (`lock-packages.sh`) |
 | `lock/source.json` | Every source file, with its SHA-256 and the recipes that fetched it (`lock-source.sh`); no build reads them |
 | `lock/image-parts.json` | For each profile, what its image takes out of the Image Builder besides the kernel and packages, read by hand from its image recipe |
+| `lock/further-downloads.json` | The files a recipe's download fetches beside its own source, and the packages of the recipe each is for, read by hand from the recipe; held when one of them is locked |
 | `lock/notices/`, `lock/notices.json` | For each package that states no licence or installs a file under `/lib/firmware`, its notice, word for word, and the archive and files it was read from, written from the project owner's decision that the package may be passed on |
 | `package/enkrnett/` | The OpenWrt package: Makefile, `procd` init script, `ubusd` ACL, UCI config, first-boot script |
 | `profiles/<device>/profile.json` | Device profiles (chapter 5); schema and rules in `enkrnett_model::profile` |

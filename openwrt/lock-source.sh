@@ -2,8 +2,10 @@
 # The source of what the project passes on (RFC 018 §1.9; ENK-BUILD-016): OpenWrt's source tree
 # at the two revisions the package locks name, OpenWrt's record of each target's build, and the
 # source archives that OpenWrt's own download of one recipe leaves, for every recipe of a locked
-# package, of the kernel, of the compiler and the C library, and of what an image takes out of the
-# Image Builder (openwrt/lock/image-parts.json). A person runs it, after the relock; no build and
+# package, of the kernel, of the parts of the toolchain whose code ends in a program, and of what an
+# image takes out of the Image Builder (openwrt/lock/image-parts.json). A file that a package's
+# recipe leaves beside its stated source is held only when openwrt/lock/further-downloads.json says
+# it is for a locked package. A person runs it, after the relock; no build and
 # no workflow does. With the relock it is all that reads OpenWrt.
 #
 #   openwrt/lock-source.sh STORE-DIR
@@ -12,8 +14,9 @@
 # source file to it and writes openwrt/lock/source.json. A second run over the same lock writes the
 # same file. It stops, writing no record, when a locked package of the feed has another version in
 # its tree, when the configuration selects other packages than the lock's, when a recipe gives no
-# SHA-256 for an archive its download left, when a target's record names another revision than the
-# lock, when a notice is missing or is not its archive's text, or when the files would not fit one
+# SHA-256 for an archive its download left, when a recipe's download leaves a further file that
+# further-downloads.json does not name (or that file has gone stale), when a target's record names
+# another revision than the lock, when a notice is missing or is not its archive's text, or when the files would not fit one
 # release of the store.
 #
 # It works in openwrt/.cache/source. The repository it fetches into is kept there; the trees and
@@ -198,7 +201,13 @@ for of in release feed; do
 done
 
 # ----- the record -------------------------------------------------------------------------------
-record archives "$WORK/fetched.tsv" "$RELEASE_COMMIT" "$BOUND" > "$WORK/archives.tsv"
+# What a package's recipe left beside its stated source is held only for a locked package.
+record further "$LOCK_DIR" "$WORK/fetched.tsv" "$WORK/held.tsv" \
+  "$RELEASE_COMMIT=$RELEASE_TREE/tmp/.packageinfo" "$BOUND=$BOUND_TREE/tmp/.packageinfo"
+for dir in "$WORK"/files/*; do
+  grep -q "$(printf '\t')${dir##*/}\$" "$WORK/held.tsv" || rm -rf "$dir"
+done
+record archives "$WORK/held.tsv" "$RELEASE_COMMIT" "$BOUND" > "$WORK/archives.tsv"
 record notices "$LOCK_DIR" "$WORK"/files/*
 
 echo "## into the store"

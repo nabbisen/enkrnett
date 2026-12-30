@@ -1,7 +1,8 @@
 #!/bin/bash
 # openwrt/lock-source.sh and the document openwrt/source_document.py makes from its record
 # (RFC 018 §1.9, The source; ENK-BUILD-012, 016). No network and no OpenWrt: a repository of two
-# commits whose Makefile answers the few targets the tool asks for, a stand-in for curl that serves
+# commits whose Makefile answers the few targets the tool asks for (one recipe's download leaves two
+# further files beside its own source), a stand-in for curl that serves
 # the records of a target from a folder, a stand-in for the Image Builder's apk that prints what a
 # package file holds as its listing, and a lock of small files.
 #
@@ -29,7 +30,7 @@ sha_of() { local s; s=$(sha256sum < "$1"); echo "${s%% *}"; }
 # ----- the stand-in for OpenWrt's repository ---------------------------------------------------
 mkdir -p "$T/upstream/src" "$T/files" "$T/bin" "$T/web/targets/t/a" "$T/make"
 # An archive of original source each: src/NAME.tar.*, holding NAME-1.0/.
-for d in kernel-1.0 one-1.0 gcc-1.0 musl-1.0 grub-1.0; do mkdir -p "$T/make/$d"; echo "$d" > "$T/make/$d/README"; done
+for d in kernel-1.0 one-1.0 gcc-1.0 musl-1.0 grub-1.0 fortify-1.0 held-1.0 spare-1.0; do mkdir -p "$T/make/$d"; echo "$d" > "$T/make/$d/README"; done
 # A real notice says "offer" and speaks of years: the rules about words are ours and not a notice's.
 printf 'You may offer this on for years,\n' > "$T/make/one-1.0/LICENCE"
 printf 'with this notice.\n' > "$T/make/one-1.0/NOTICE"
@@ -37,30 +38,40 @@ tar -C "$T/make" -cJf "$T/upstream/src/kernel.tar.xz" kernel-1.0
 tar -C "$T/make" --zstd -cf "$T/upstream/src/one.tar.zst" one-1.0
 tar -C "$T/make" -cJf "$T/upstream/src/gcc.tar.xz" gcc-1.0
 tar -C "$T/make" -cJf "$T/upstream/src/musl.tar.xz" musl-1.0
-tar -C "$T/make" -cJf "$T/upstream/src/grub.tar.xz" grub-1.0
+# A source named after a commit: the file's name carries eight characters of its id.
+GRUB_FILE='grub-1.0~abcdef01.tar.xz'
+tar -C "$T/make" -cJf "$T/upstream/src/$GRUB_FILE" grub-1.0
+tar -C "$T/make" -cJf "$T/upstream/src/fortify.tar.xz" fortify-1.0
+tar -C "$T/make" -cJf "$T/upstream/src/held.tar.xz" held-1.0
+tar -C "$T/make" -cJf "$T/upstream/src/spare.tar.xz" spare-1.0
+HELD=$(sha_of "$T/upstream/src/held.tar.xz"); SPARE=$(sha_of "$T/upstream/src/spare.tar.xz")
 KERNEL=$(sha_of "$T/upstream/src/kernel.tar.xz"); ONE_SRC=$(sha_of "$T/upstream/src/one.tar.zst")
-GRUB=$(sha_of "$T/upstream/src/grub.tar.xz")
+GRUB=$(sha_of "$T/upstream/src/$GRUB_FILE")
 # recipe DIR HASH-FILE [ARCHIVE]: a recipe's directory. Its download leaves src/ARCHIVE, whose
-# SHA-256 it gives in HASH-FILE. `source` is for the stand-in Makefile alone.
+# SHA-256 it gives in HASH-FILE; a second call for it adds a further file. `source` is for the
+# stand-in Makefile alone.
 recipe() {
   mkdir -p "$T/upstream/$1" "$(dirname "$T/upstream/$2")"
-  echo "PKG_NAME:=${1##*/}" >> "$T/upstream/$1/Makefile"
-  [ $# -lt 3 ] || { printf 'PKG_HASH:=%s\n' "$(sha_of "$T/upstream/src/$3")" >> "$T/upstream/$2"; echo "$3" > "$T/upstream/$1/source"; }
+  [ -f "$T/upstream/$1/Makefile" ] || echo "PKG_NAME:=${1##*/}" > "$T/upstream/$1/Makefile"
+  [ $# -lt 3 ] || { printf 'PKG_HASH:=%s\n' "$(sha_of "$T/upstream/src/$3")" >> "$T/upstream/$2"; echo "$3" >> "$T/upstream/$1/source"; }
 }
 recipe package/libs/one package/libs/one/Makefile one.tar.zst
+recipe package/libs/one package/libs/one/Makefile held.tar.xz
+recipe package/libs/one package/libs/one/Makefile spare.tar.xz
 recipe package/libs/toolchain package/libs/toolchain/Makefile
 recipe package/system/base-files package/system/base-files/Makefile
 recipe package/kernel/linux package/kernel/linux/Makefile
-recipe package/boot/grub2 package/boot/grub2/Makefile grub.tar.xz
+recipe package/boot/grub2 package/boot/grub2/Makefile "$GRUB_FILE"
 recipe target/linux target/linux/generic/kernel-1.0 kernel.tar.xz
 recipe toolchain/gcc/final toolchain/gcc/common.mk gcc.tar.xz
 recipe toolchain/musl toolchain/musl/common.mk musl.tar.xz
+recipe toolchain/fortify-headers toolchain/fortify-headers/Makefile fortify.tar.xz
 # The targets of OpenWrt's build system that the tool calls. Each download is one recipe's.
 printf '%s\n' \
   'defconfig: ; @if [ -e $(MARKS)/surplus ]; then echo CONFIG_PACKAGE_surplus=y >> .config; fi' \
   'prepare-tmpinfo: ; mkdir -p tmp && cp meta tmp/.packageinfo' \
   'tools/flock/compile tools/zstd/compile: ;' \
-  '%/download: ; @if [ -e $(MARKS)/once ]; then rm $(MARKS)/once; exit 1; fi; if [ -e $(MARKS)/broken ] && [ $* = toolchain/musl ]; then exit 1; fi; if [ -f $*/source ]; then cp src/$$(cat $*/source) dl/; fi' \
+  '%/download: ; @if [ -e $(MARKS)/once ]; then rm $(MARKS)/once; exit 1; fi; if [ -e $(MARKS)/broken ] && [ $* = toolchain/musl ]; then exit 1; fi; if [ -f $*/source ]; then for f in $$(cat $*/source); do cp "src/$$f" dl/; done; fi' \
   '.PHONY: defconfig prepare-tmpinfo' \
   "MARKS := $T" > "$T/upstream/Makefile"
 u() { git -C "$T/upstream" "$@"; }
@@ -68,10 +79,12 @@ u init -q -b openwrt-9.9
 # What OpenWrt's metadata of each tree says of the recipes, as the stand-in Makefile gives it.
 long=abcdef0123456789abcdef0123456789abcdef01
 printf '%s\n' 'Source-Makefile: package/libs/one/Makefile' '' \
-  'Package: libone' "Version: 1.0~$long-r1" 'ABI-Version: 2' '' \
+  'Package: libone' "Version: 1.0~$long-r1" 'ABI-Version: 2' 'Source: one.tar.zst' '' \
+  'Package: onespare' "Version: 1.0~$long-r1" '' \
   'Package: onetool' "Version: 1.0~$long-r1" '' \
   'Package: onemore' "Version: 1.0~$long-r1" '' \
   'Source-Makefile: package/kernel/linux/Makefile' '' 'Package: kmod-x' 'Version: 1' '' \
+  'Source-Makefile: package/boot/grub2/Makefile' '' 'Package: grub2' 'Version: 1' "Source: grub-1.0~$long.tar.xz" '' \
   'Source-Makefile: package/system/base-files/Makefile' '' 'Package: base-files' 'Version: 1' '' \
   'Package: libc' 'Version: 1' '' 'Package: surplus' 'Version: 1' > "$T/upstream/meta"
 u add -A; u commit -qm release
@@ -151,6 +164,10 @@ EOF
 {$head, "profile": "other", "from_image_builder": [], "packages": [
   {"name": "onemore", "version": "1.0~abcdef01-r1", "path": "packages/x/base/onemore.apk", "sha256": "$(h onemore.apk)", "origin": "feeds/base/libs/one", "license": "MIT"}]}
 EOF
+  # The further files of libs/one: one is for a locked package among others, one for none.
+  printf '{"files": [{"recipe": "feeds/base/libs/one", "file": "held.tar.xz", "sha256": "%s", "for": ["onespare", "onetool"], "read_at": "r1"},
+    {"recipe": "feeds/base/libs/one", "file": "spare.tar.xz", "sha256": "%s", "for": ["onespare"], "read_at": "r1"}]}' "$HELD" "$SPARE" \
+    > "$ROOT/openwrt/lock/further-downloads.json"
   echo '{"profiles": {"dev": {"read_at": "r1", "parts": [{"recipe": "feeds/base/boot/grub2", "what": "boot images"}]}, "other": {"read_at": "r1", "parts": []}}}' \
     > "$ROOT/openwrt/lock/image-parts.json"
   rm -f "$NOTICES"/*
@@ -174,7 +191,7 @@ record() { python3 -c "import json,sys; r=json.load(open('$RECORD')); print($1)"
 
 tool
 expect "the tool writes the record" test "$rc" -eq 0 -a -s "$RECORD"
-expect "it says what the lock names now" says "the lock names 14 public files"
+expect "it says what the lock names now" says "the lock names 16 public files"
 expect "it names the packages that install firmware" says "1 packages install a file under /lib/firmware; each has its notice"
 expect "it says what the configuration selected" says "t/a: 6 packages selected, the lock's and no other"
 expect "two trees, the point release's first" test "$(record "' '.join(t['commit'] for t in r['trees'])")" = "$RELEASE $BOUND"
@@ -182,15 +199,17 @@ expect "three records of the target" test "$(record "len(r['targets']['t/a'])")"
 expect "each with where it was read from" test "$(record "r['targets']['t/a'][0]['read_from']")" = "$UP/targets/t/a/config.buildinfo"
 got=$(record "' '.join(a['file'] + ':' + ','.join(f['tree'] + '=' + f['recipe'] for f in a['fetched_for']) for a in r['archives'])")
 expect "every source archive, with the tree and the recipe that fetched it" test "$got" = \
-  "gcc.tar.xz:$RELEASE=toolchain/gcc/final grub.tar.xz:$RELEASE=feeds/base/boot/grub2 kernel.tar.xz:$RELEASE=target/linux musl.tar.xz:$RELEASE=toolchain/musl one.tar.zst:$BOUND=feeds/base/libs/one"
-expect "every file it names is in the store" test -f "$T/store/$KERNEL" -a -f "$T/store/$ONE_SRC" -a -f "$T/store/$GRUB"
+  "fortify.tar.xz:$RELEASE=toolchain/fortify-headers gcc.tar.xz:$RELEASE=toolchain/gcc/final $GRUB_FILE:$RELEASE=feeds/base/boot/grub2 held.tar.xz:$BOUND=feeds/base/libs/one kernel.tar.xz:$RELEASE=target/linux musl.tar.xz:$RELEASE=toolchain/musl one.tar.zst:$BOUND=feeds/base/libs/one"
+expect "every file it names is in the store" test -f "$T/store/$KERNEL" -a -f "$T/store/$ONE_SRC" -a -f "$T/store/$GRUB" -a -f "$T/store/$HELD"
+expect "a further file for no locked package is not added to the store" test ! -e "$T/store/$SPARE"
+expect "and the run says so" says "spare.tar.xz: for onespare, none of them locked: not held"
 config() { cat "$T/cache/source/release/openwrt-$RELEASE/.config"; }
 expect "the configuration selects a device for each profile of the lock" \
   test "$(config | grep -c '^CONFIG_TARGET_DEVICE_t_a_DEVICE_[a-z]*board=y')" -eq 2
 expect "it selects a locked package by its configuration's name" test "$(config | grep -c '^CONFIG_PACKAGE_libone=y')" -eq 1
 expect "it leaves every other out" test "$(config | grep -c '^# CONFIG_PACKAGE_surplus is not set')" -eq 1
 expect "it is not OpenWrt's own configuration" test "$(config | grep -c '^CONFIG_TARGET_t=y')" -eq 1 -a "$(config | grep -c ALL)" -eq 0
-expect "each recipe's download is made by itself" test "$(grep -c '^=== .*/download$' "$T/cache/source/log/release-t-a.log")" -eq 7
+expect "each recipe's download is made by itself" test "$(grep -c '^=== .*/download$' "$T/cache/source/log/release-t-a.log")" -eq 8
 again=$(git -C "$T/upstream" -c tar.umask=0022 archive --format=tar --prefix="openwrt-$RELEASE/" "$RELEASE" | sha256sum)
 expect "a tree made again has the same hash" test "${again%% *}" = "$(record "r['trees'][0]['sha256']")"
 cp "$RECORD" "$T/first.json"
@@ -246,6 +265,21 @@ expect "  before anything is fetched" test ! -e "$T/cache/source/release/openwrt
 rm "$NOTICES/onetool.txt"
 python3 -c 'import json, sys; p = sys.argv[1]; d = json.load(open(p)); del d["packages"]["onetool"]; json.dump(d, open(p, "w"))' "$ROOT/openwrt/lock/notices.json"
 stops "a package with a licence that installs a firmware file needs one" "install a file under /lib/firmware and have no notice: onetool."
+# A further file of a recipe's download, against its record.
+further() { python3 -c 'import json, sys; p = sys.argv[1]; d = json.load(open(p)); f = d["files"]; exec(sys.argv[2]); json.dump(d, open(p, "w"))' "$ROOT/openwrt/lock/further-downloads.json" "$1"; }
+further 'del f[1]'
+stops "a further download without its entry stops the tool" "spare.tar.xz ($SPARE): the download of feeds/base/libs/one"
+rm -f "$RECORD"; further 'del f[1]'; tool
+expect "  and names what is missing" says "further-downloads.json has no entry for it"
+files; lock
+further 'f[0]["sha256"] = "0" * 64'
+stops "an entry of another hash is no entry" "held.tar.xz ($HELD): the download of"
+further 'f.append(dict(f[1], file="gone.tar.xz"))'
+stops "an entry whose file no download left stops the tool" "gone.tar.xz of feeds/base/libs/one: no download left this file"
+further 'f[1]["for"] = ["onespare", "nothing"]'
+stops "a name in it that is no package of the recipe stops the tool" "spare.tar.xz: nothing: no package of feeds/base/libs/one"
+further 'del f[1]["for"]'
+stops "an entry that says for nothing stops the tool" "an entry (spare.tar.xz) lacks for"
 rm "$T/inputs-only/$(h onemore.apk)"
 stops "a package file that is not in the store stops the tool" "onemore: its package file is not at"
 "$REPO/openwrt/store.sh" add "$T/inputs-only" "$T/files/onemore.apk" > /dev/null

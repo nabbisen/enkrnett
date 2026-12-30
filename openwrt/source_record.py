@@ -20,6 +20,11 @@ The source; ENK-BUILD-016). Every check that stops the tool is here or in that s
     source_record.py noticed LOCK-DIR FIRMWARE   every package that needs a notice has one: it
                                                  states no licence, or is named in FIRMWARE
     source_record.py notices LOCK-DIR DIR...     every notice is its archive's files, byte for byte
+    source_record.py further LOCK-DIR FETCHED HELD COMMIT=INFO...
+                                                 writes to HELD what of FETCHED is held: every
+                                                 recipe's stated source, and a further file that
+                                                 further-downloads.json says is for a locked
+                                                 package; INFO is each tree's tmp/.packageinfo
     source_record.py archives FETCHED COMMIT...  the source archives, each with the trees and
                                                  recipes whose download fetched it
     source_record.py write OUT REPOSITORY TREES RECORDS ARCHIVES
@@ -39,8 +44,9 @@ import apk_record
 COMMENT = (
     "The source of what the input store holds (ENK-BUILD-016; RFC 018 §1.9): OpenWrt's source "
     "tree at each revision the package locks name, OpenWrt's record of each target's build, and "
-    "every source archive that OpenWrt's own download fetched for a recipe of a locked file, with "
-    "the recipes that fetched it. Written by "
+    "the source archives that OpenWrt's own download fetched for a recipe of a locked file (the "
+    "recipe's stated source, and what openwrt/lock/further-downloads.json says is for a locked "
+    "package), with the recipes that fetched them. Written by "
     "openwrt/lock-source.sh and never by hand. No build reads these files."
 )
 
@@ -115,8 +121,9 @@ def cmd_recipes(lock_dir, target, tree):
         if tree == "release":
             origins.update(p["origin"] for p in lock["from_image_builder"])
             origins.update(part["recipe"] for part in parts)
-            # The kernel, and the compiler and the C library that libc and its like are built from.
-            others = ["target/linux", "toolchain/gcc/final", "toolchain/musl"]
+            # The kernel, and the parts of the toolchain whose code ends in a program: the compiler,
+            # the C library and the hardening headers.
+            others = ["target/linux", "toolchain/fortify-headers", "toolchain/gcc/final", "toolchain/musl"]
     for origin in sorted(origins):
         print(recipe_path(origin), origin, sep="\t")
     for path in others:
@@ -350,6 +357,83 @@ def cmd_notices(lock_dir, *directories):
             sys.exit(f"source: {package}: its notice is not byte for byte {', '.join(wanted)} of {os.path.basename(path)}")
 
 
+def stated_sources(info):
+    """OpenWrt's tmp/.packageinfo -> {recipe Makefile: the file names it states as its source},
+    each as the file carries it: the metadata writes the whole commit id of a source, the file's
+    name eight characters of it (`version_abbrev` in OpenWrt's rules.mk)."""
+    sources, makefile = {}, None
+    with open(info, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            key, separator, value = line.rstrip("\n").partition(": ")
+            if key == "Source-Makefile" and separator:
+                makefile = value
+            elif key == "Source" and separator:
+                sources.setdefault(makefile, set()).add(re.sub(r"~([0-9a-f]{8})[0-9a-f]{32}(?=\.)", r"~\1", value))
+    return sources
+
+
+def further_downloads(lock_dir):
+    path = os.path.join(lock_dir, "further-downloads.json")
+    entries = read_json(path)["files"] if os.path.exists(path) else []
+    for entry in entries:
+        missing = [k for k in ("recipe", "file", "sha256", "for", "read_at") if not entry.get(k)]
+        if missing:
+            sys.exit(f"source: {path}: an entry ({entry.get('file', 'no file')}) lacks {', '.join(missing)}")
+    return entries
+
+
+def cmd_further(lock_dir, fetched, held, *infos):
+    """A file that the download of a package's recipe left, and that is not the recipe's stated
+    source, is the source of single packages of that recipe: it is held when the record says it
+    is for a locked one. target/linux and the recipes under toolchain/ are no packages: what
+    their download leaves is their source."""
+    trees = {}
+    for one in infos:
+        commit, info = one.split("=", 1)
+        trees[commit] = (stated_sources(info), read_packageinfo(info), config_symbols(info))
+    entries = further_downloads(lock_dir)
+    locked = [p["name"] for lock in package_locks(lock_dir) for p in lock["packages"] + lock["from_image_builder"]]
+    kept, used, left_out, problems = [], set(), {}, []
+    for commit, recipe, name, sha in rows(fetched):
+        if not recipe.startswith("feeds/"):
+            kept.append((commit, recipe, name, sha))
+            continue
+        sources, packages, symbols = trees[commit]
+        makefile = f"{recipe_path(recipe)}/Makefile"
+        if name in sources.get(makefile, ()):
+            kept.append((commit, recipe, name, sha))
+            continue
+        found = [i for i, e in enumerate(entries) if (e["recipe"], e["file"], e["sha256"]) == (recipe, name, sha)]
+        if not found:
+            problems.append(
+                f"{name} ({sha}): the download of {recipe} of {commit} left it beside the recipe's stated source "
+                f"({', '.join(sorted(sources.get(makefile, ()))) or 'none'}), and further-downloads.json has no entry for it: "
+                "which packages of the recipe it is for is read from the recipe"
+            )
+            continue
+        entry = entries[found[0]]
+        used.update(found)
+        unknown = sorted(set(entry["for"]) - {p["name"] for p in packages.get(makefile, [])})
+        if unknown:
+            problems.append(f"further-downloads.json: {name}: {', '.join(unknown)}: no package of {recipe} of {commit}")
+        elif set(entry["for"]) & {symbols.get(n, n) for n in locked}:
+            kept.append((commit, recipe, name, sha))
+        else:
+            left_out[name] = entry["for"]
+    problems += [
+        f"further-downloads.json: {e['file']} of {e['recipe']}: no download left this file; the record has gone stale, "
+        "and the recipe is read again"
+        for i, e in enumerate(entries)
+        if i not in used
+    ]
+    if problems:
+        sys.exit("\n".join(f"source: {p}" for p in problems))
+    with open(held, "w", encoding="utf-8") as f:
+        f.writelines("\t".join(row) + "\n" for row in kept)
+    for name, packages in sorted(left_out.items()):
+        print(f"  {name}: for {', '.join(packages)}, none of them locked: not held")
+
+
 def cmd_archives(fetched, *commits):
     """FETCHED: one line per file a recipe's download left: commit, recipe, file name, SHA-256.
     Prints one line per archive: file, SHA-256, and each commit=recipe that fetched it, the trees
@@ -401,6 +485,7 @@ COMMANDS = {
     "firmware": cmd_firmware,
     "noticed": cmd_noticed,
     "notices": cmd_notices,
+    "further": cmd_further,
     "archives": cmd_archives,
     "write": cmd_write,
 }

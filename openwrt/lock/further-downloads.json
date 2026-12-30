@@ -1,0 +1,11 @@
+{
+ "comment": "What a recipe's download leaves beside the recipe's own source: the source of single packages of that recipe, fetched whatever is selected. For each file, the packages whose rules read it, under any configuration, from a reading of the recipe at the revision read_at. Written by hand from that reading. A file is held when one of its packages is locked (RFC 018 §1.9; ENK-BUILD-016).",
+ "files": [
+  {"recipe": "feeds/base/kernel/mac80211", "file": "broadcom-wl-4.150.10.5.tar.bz2",
+   "sha256": "a9f4e276a4d8d3a1cd0f2eb87080ae89b77f0a7140f06d4e9e2135fc44fdd533",
+   "for": ["kmod-b43"], "read_at": "r33051-f5dae5ece4"},
+  {"recipe": "feeds/base/kernel/mac80211", "file": "broadcom-wl-5.100.138.tar.bz2",
+   "sha256": "f1e7067aac5b62b67b8b6e4c517990277804339ac16065eb13c731ff909ae46f",
+   "for": ["kmod-brcmsmac", "kmod-b43"], "read_at": "r33051-f5dae5ece4"}
+ ]
+}

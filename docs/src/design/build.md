@@ -210,7 +210,7 @@ source file and no workflow runs it.
 |---|---|---|
 | Two trees | OpenWrt's source at the revision of the point release, and at the bound of the feed's packages | `git archive` of each commit, the same bytes on every making |
 | Three records for each target | `config.buildinfo`, `feeds.buildinfo`, `version.buildinfo` of OpenWrt's build | The release's download tree; `version.buildinfo` must state the lock's revision |
-| Source archives | What OpenWrt's download of one recipe leaves, for the recipe of every locked package in the tree it was built at, and in the first tree for the kernel, the compiler and the C library, and what an image takes out of the Image Builder (`openwrt/lock/image-parts.json`) | OpenWrt's own download, which checks each against its recipe's SHA-256 |
+| Source archives | What OpenWrt's download of one recipe leaves as that recipe's source, for the recipe of every locked package in the tree it was built at, and in the first tree for the kernel, the parts of the toolchain whose code ends in a program (the compiler, the C library, the hardening headers), and what an image takes out of the Image Builder (`openwrt/lock/image-parts.json`) | OpenWrt's own download, which checks each against its recipe's SHA-256 |
 
 The configuration is the tool's own, one for each tree and target: the target, the lock's
 profiles of it, the packages the lock names for them, and no other package. It is not OpenWrt's
@@ -221,11 +221,19 @@ boot images an x86 image takes out of the Image Builder are recorded as a part o
 Each recipe is downloaded by itself into an empty directory, so the record says which recipe
 fetched which archive.
 
+Some recipes fetch more than their own source, for single packages of theirs, whatever is
+selected. A file that a package's recipe leaves beside the source OpenWrt's metadata states for it
+goes by `openwrt/lock/further-downloads.json`, a hand-written reading of the recipe that says
+which packages each such file is for: it is held when one of them is locked, and otherwise is
+neither in the store nor in the record. A file without an entry stops the tool, as does an entry
+whose file no download left, or that names a package the recipe does not have.
+
 The tool records every file in `openwrt/lock/source.json` and adds it to a store directory. It
 stops when a recipe in the second tree states another version than the locked package's (the
 metadata of a tree writes a whole commit id where a package file carries eight characters of it,
 and that one difference is taken out first), when the configuration selects other packages than
-the lock's, when the recipe an archive was fetched for gives no SHA-256 for it, when a profile
+the lock's, when the recipe an archive was fetched for gives no SHA-256 for it, when the record of
+further downloads does not fit what was downloaded, when a profile
 has no entry in `image-parts.json`, when a notice is missing or is not byte for byte the files of
 its archive, or when the files would not fit one release.
 
