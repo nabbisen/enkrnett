@@ -335,6 +335,7 @@ expect "the packages inside are said to be no files of the release" says "$(prin
 # Not every recipe of a tree has its archive in the release: only what is said of the table's packages.
 expect "it speaks of recipes for the packages of its table" says "Each tree holds the recipe of each package of the table below"
 expect "  and of an archive only where a package is built from one" says "Where a package is built from an archive of original source"
+expect "it says what the hardening headers are doing there" says "$(printf 'The headers of `toolchain/fortify-headers` are\ncompiled into programs that are built with them, and their archive is here too.')"
 expect "no tree is called the first" silent_on 'first tree'
 expect "  or the second" silent_on 'second tree'
 expect "it names a target's records" says "OpenWrt's record of its build for t/a: the configuration"
