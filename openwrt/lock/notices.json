@@ -5,21 +5,56 @@
       "members": [
         "linux-firmware-20261019/LICENSES/LICENCE.bnx2"
       ],
-      "read_on": "2026-12-29"
+      "read_on": "2026-12-29",
+      "reason": "states-none"
     },
     "i915-firmware-dmc": {
       "archive": "a10d1ab5baf2c74ba92e8c7cf313e691696c26bddfa6df00db795e48d70cd4ca",
       "members": [
         "linux-firmware-20261019/LICENSES/LICENSE.i915"
       ],
-      "read_on": "2026-12-29"
+      "read_on": "2026-12-29",
+      "reason": "states-none"
+    },
+    "kmod-mt7603": {
+      "archive": "7a9f8ea21eee5324e6638ace627dd305b3650ae6ca86109317d9ee83702140eb",
+      "members": [
+        "mt76-2026.03.19~39c960c3/firmware/LICENSE"
+      ],
+      "read_on": "2026-12-30",
+      "reason": "firmware"
+    },
+    "kmod-mt7615-firmware": {
+      "archive": "7a9f8ea21eee5324e6638ace627dd305b3650ae6ca86109317d9ee83702140eb",
+      "members": [
+        "mt76-2026.03.19~39c960c3/firmware/LICENSE"
+      ],
+      "read_on": "2026-12-30",
+      "reason": "firmware"
+    },
+    "kmod-mt76x2-common": {
+      "archive": "7a9f8ea21eee5324e6638ace627dd305b3650ae6ca86109317d9ee83702140eb",
+      "members": [
+        "mt76-2026.03.19~39c960c3/firmware/LICENSE"
+      ],
+      "read_on": "2026-12-30",
+      "reason": "firmware"
     },
     "r8169-firmware": {
       "archive": "a10d1ab5baf2c74ba92e8c7cf313e691696c26bddfa6df00db795e48d70cd4ca",
       "members": [
         "linux-firmware-20261019/LICENSES/LICENSE.r8169"
       ],
-      "read_on": "2026-12-29"
+      "read_on": "2026-12-29",
+      "reason": "states-none"
+    },
+    "wireless-regdb": {
+      "archive": "b22e0901227b820cd1c280abe681a15b773a5103a5e10dc442e94ebb34cbf58d",
+      "members": [
+        "wireless-regdb-2026.09.03/LICENSE"
+      ],
+      "read_on": "2026-12-30",
+      "reason": "as-stated"
     }
   }
 }

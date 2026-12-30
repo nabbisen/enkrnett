@@ -1,36 +1,40 @@
 #!/bin/bash
 # The input store (RFC 018 §1.9): given a SHA-256, it returns the bytes that have it. A store is
 # a directory or an https:// address; in both, the file with SHA-256 H is at <store>/H, H in
-# lower case. "The files of the lock" are every archive of openwrt/lock/inputs.json, every
-# package of openwrt/lock/packages/*.json, and every source file openwrt/lock/source.json names
-# (ENK-BUILD-016; openwrt/lock-source.sh writes it).
+# lower case. The files of a lock are of two kinds (RFC 018 §1.9). The public files, which the
+# project passes on: every package of openwrt/lock/packages/*.json and every source file that
+# openwrt/lock/source.json names (ENK-BUILD-016; openwrt/lock-source.sh writes it). The build
+# archives, which a build only uses: the Image Builders and SDKs of openwrt/lock/inputs.json. A
+# whole store holds both.
 #
 #   openwrt/store.sh add STORE-DIR FILE...   copies each file to STORE-DIR/<its SHA-256>. A file
 #                                            already there with the same bytes is left alone; one
 #                                            with other bytes is an error, and is not overwritten.
-#   openwrt/store.sh check STORE             every file of the lock is there and has its hash.
-#                                            Reports every failure. An address is always fetched
-#                                            from; no local cache is read.
-#   openwrt/store.sh index STORE-DIR         one line for every hash of the lock and every place
-#                                            it was read from: hash, size, file name, place,
+#   openwrt/store.sh check STORE             every public file of the lock is there and has its
+#                                            hash. Reports every failure. An address is always
+#                                            fetched from; no local cache is read.
+#   openwrt/store.sh check --whole STORE     the same, and the build archives as well.
+#   openwrt/store.sh index STORE-DIR         one line for every hash of a public file and every
+#                                            place it was read from: hash, size, file name, place,
 #                                            separated by tabs, sorted by hash and then place.
-#                                            The place of a source tree, and of a source archive
-#                                            (one line for each tree that names it), is OpenWrt's
-#                                            repository and the commit.
+#                                            The place of a source tree is OpenWrt's repository
+#                                            and the commit; of a source archive, the commit and the
+#                                            recipe that fetched it, one line for each.
 #   openwrt/store.sh publish STORE-DIR REPOSITORY TAG [--resume]
-#                                            puts the lock's files into release TAG of a GitHub
+#                                            puts the public files into release TAG of a GitHub
 #                                            repository (OWNER/NAME), with gh: a draft first, every
 #                                            asset named by its hash, then INDEX.tsv and
 #                                            SOURCE.md; published, not as latest, only after
 #                                            every asset of the draft was downloaded and checked.
 #                                            A published release is never touched. --resume goes on
 #                                            in a draft of that name that an earlier run left.
-#                                            Refuses, before anything is created, more than 998
-#                                            files or a file of 2 GiB or more: what one release
-#                                            of the host takes. It is slow on purpose, 8 seconds
-#                                            from one upload to the next. An upload that fails by
-#                                            a fault of the host or the connection is tried three
-#                                            times; after a refusal nothing is sent again.
+#                                            Refuses, before anything is created, a build archive
+#                                            among the files, more than 998 files or a file of
+#                                            2 GiB or more: what one release of the host takes. It
+#                                            is slow on purpose, 8 seconds from one upload to the
+#                                            next. An upload that fails by a fault of the host or
+#                                            the connection is tried three times; after a refusal
+#                                            nothing is sent again.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -38,15 +42,17 @@ set -euo pipefail
 # again: that is an answer, and a wrong one.
 FETCH_ATTEMPTS=3
 
-usage() { echo "usage: $0 add STORE-DIR FILE... | check STORE | index STORE-DIR | publish STORE-DIR REPOSITORY TAG [--resume]" >&2; exit 2; }
+usage() { echo "usage: $0 add STORE-DIR FILE... | check [--whole] STORE | index STORE-DIR | publish STORE-DIR REPOSITORY TAG [--resume]" >&2; exit 2; }
 
-# lock_entries -> "hash<TAB>file name<TAB>place it was read from", one line for every hash and
-# place of the lock, sorted by hash and then place. A lock it cannot read is an error.
+# lock_entries public|build|whole -> "hash<TAB>file name<TAB>place it was read from", one line for
+# every hash and place, sorted by hash and then place. `public` is what the project passes on: the
+# packages and the source files; `build` the archives a build only uses, the Image Builders and
+# SDKs; `whole` both (RFC 018 §1.9, D-27). A lock it cannot read is an error.
 lock_entries() {
-  python3 - "$ROOT" "$LOCK" <<'EOF'
+  python3 - "$ROOT" "$LOCK" "$1" <<'EOF'
 import glob, json, os, re, sys
 
-root, inputs_path = sys.argv[1:]
+root, inputs_path, which = sys.argv[1:]
 
 def load(path):
     with open(path, encoding="utf-8") as f:
@@ -68,11 +74,12 @@ for files in record["targets"].values():
     for file in files:
         entries.append((file["sha256"], file["read_from"], file["file"]))
 for archive in record["archives"]:
-    for commit in archive["trees"]:
-        entries.append((archive["sha256"], f"{record['repository']} {commit}", archive["file"]))
+    for one in archive["fetched_for"]:
+        entries.append((archive["sha256"], f"{one['tree']} {one['recipe']}", archive["file"]))
+build = []
 for target in openwrt["targets"].values():
     for kind in ("sdk", "image_builder"):
-        entries.append((target[kind]["sha256"], target[kind]["url"], target[kind]["url"].rsplit("/", 1)[-1]))
+        build.append((target[kind]["sha256"], target[kind]["url"], target[kind]["url"].rsplit("/", 1)[-1]))
 package_locks = sorted(glob.glob(os.path.join(glob.escape(root), "openwrt/lock/packages/*.json")))
 if not package_locks:
     sys.exit("store: no package lock under openwrt/lock/packages/")
@@ -81,6 +88,7 @@ for path in package_locks:
         place = f"{downloads}/{package['path']}"
         entries.append((package["sha256"], place, place.rsplit("/", 1)[-1]))
 
+entries = {"public": entries, "build": build, "whole": entries + build}[which]
 for sha, place, name in sorted(set(entries)):
     if not re.fullmatch(r"[0-9a-f]{64}", sha):
         sys.exit(f"store: not a SHA-256 in lower case: {sha!r} ({place})")
@@ -156,13 +164,14 @@ remote_sha() {
 }
 
 cmd_check() {
-  local store=$1 list files sha names got failed=0 total=0 why
+  local store=$1 which=${2:-public} list files sha names got failed=0 total=0 why of="public files of the lock"
+  [ "$which" = public ] || of="files of the lock, the build archives included,"
   case "$store" in
     https://*) store=${store%/} ;;
     *://*) echo "check: a store is a directory or an https:// address: $store" >&2; exit 2 ;;
     *) require_directory "$store" ;;
   esac
-  list=$(lock_entries) || exit 1
+  list=$(lock_entries "$which") || exit 1
   # One line for every hash, with every name the lock gives it.
   files=$(one_per_hash <<< "$list")
   while IFS=$'\t' read -r sha names; do
@@ -183,16 +192,16 @@ cmd_check() {
     fi
   done <<< "$files"
   if [ "$failed" -ne 0 ]; then
-    echo "check: $failed of $total files of the lock failed in $store" >&2
+    echo "check: $failed of $total $of failed in $store" >&2
     return 1
   fi
-  echo "check: $total of $total files of the lock are in $store, each with its hash"
+  echo "check: $total of $total $of are in $store, each with its hash"
 }
 
 cmd_index() {
   local store=$1 list sha name place size lines="" status=0
   require_directory "$store"
-  list=$(lock_entries) || exit 1
+  list=$(lock_entries public) || exit 1
   while IFS=$'\t' read -r sha name place; do
     if [ -f "$store/$sha" ] && size=$(stat -L -c %s "$store/$sha"); then
       lines+="$sha"$'\t'"$size"$'\t'"$name"$'\t'"$place"$'\n'
@@ -275,7 +284,7 @@ said() {
 # create_draft: a new draft named $TAG, its id in DRAFT_ID.
 create_draft() {
   send --method POST "repos/$REPOSITORY/releases" -f "tag_name=$TAG" -f "name=$TAG" \
-    -f "body=Input store of Enkrnett: the files of a lock, each named by its SHA-256. INDEX.tsv lists them; SOURCE.md says where their source is." \
+    -f "body=Input store of Enkrnett: the packages of a lock and their source, each file named by its SHA-256. INDEX.tsv lists them; SOURCE.md says where each part of the source is." \
     -F draft=true -f make_latest=false \
     || { said >&2; echo "publish: the draft could not be created; nothing is published" >&2; exit 1; }
   DRAFT_ID=$(sed '1,/^\r\{0,1\}$/d' "$WORK/answer" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["id"])') \
@@ -344,6 +353,22 @@ stop_publishing() {
   exit 1
 }
 
+# publication_failed RELEASE-ID ADDRESS: the request that publishes was not answered with success.
+# The host may have done it all the same, so the release is read before anything is said of it.
+# Returns when it is published; ends the run otherwise.
+publication_failed() {
+  local draft
+  said >&2
+  if ! draft=$(gh api "repos/$REPOSITORY/releases/$1" --jq .draft 2> "$WORK/error" < /dev/null); then
+    cat "$WORK/error" >&2
+    echo "publish: the request that publishes failed, and the release cannot be read: whether $TAG is published is not known." >&2
+    echo "publish: look at the releases of $REPOSITORY. Published, its address is $2; a draft, --resume goes on." >&2
+    exit 1
+  fi
+  [ "$draft" != false ] || { echo "publish: the request that publishes was answered with a failure, and the release is published" >&2; return 0; }
+  stop_publishing "the release could not be published"
+}
+
 # remove ASSET-ID
 remove() { send --method DELETE "repos/$REPOSITORY/releases/assets/$1" || { said >&2; return 1; }; }
 
@@ -382,7 +407,7 @@ upload() {
 }
 
 cmd_publish() {
-  local dir=$1 resume=$4 address list files count large refs found id draft assets asset state name sha names got unknown kept=" "
+  local dir=$1 resume=$4 address list files archives count large refs found id draft assets asset state name sha names got unknown kept=" "
   REPOSITORY=$2
   TAG=$3
   [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "publish: a repository is OWNER/NAME: $REPOSITORY" >&2; exit 2; }
@@ -393,10 +418,15 @@ cmd_publish() {
   # What is to be published is complete and right before anything is created.
   require_directory "$dir"
   cmd_check "$dir" || { echo "publish: the store directory does not pass the check; nothing done" >&2; exit 1; }
-  list=$(lock_entries) || exit 1
+  list=$(lock_entries public) || exit 1
   files=$(one_per_hash <<< "$list")
+  # An Image Builder or an SDK is never sent: the project uses them and does not pass them on.
+  archives=$(lock_entries build) || exit 1
+  while IFS=$'\t' read -r sha names; do
+    ! grep -q "^$sha"$'\t' <<< "$archives" || { echo "publish: $sha ($names) is a build archive of the lock, which is not passed on; nothing done" >&2; exit 1; }
+  done <<< "$files"
   count=$(grep -c . <<< "$files")
-  [ "$count" -le "$RELEASE_FILES" ] || { echo "publish: the lock names $count files and one release takes $RELEASE_FILES beside INDEX.tsv and SOURCE.md; nothing done" >&2; exit 1; }
+  [ "$count" -le "$RELEASE_FILES" ] || { echo "publish: the lock names $count public files and one release takes $RELEASE_FILES beside INDEX.tsv and SOURCE.md; nothing done" >&2; exit 1; }
   WORK=$(mktemp -d)
   cmd_index "$dir" > "$WORK/INDEX.tsv"
   large=$(awk -F'\t' -v limit="$RELEASE_FILE_BYTES" '$2 >= limit { print $3 }' "$WORK/INDEX.tsv" | LC_ALL=C sort -u)
@@ -482,14 +512,18 @@ cmd_publish() {
 
   require_only_release "$id"
   send --method PATCH "repos/$REPOSITORY/releases/$id" -F draft=false -f make_latest=false \
-    || { said >&2; stop_publishing "the release could not be published"; }
-  echo "published: $count files of the lock, INDEX.tsv and SOURCE.md"
+    || publication_failed "$id" "$address"
+  echo "published: $count public files of the lock, INDEX.tsv and SOURCE.md"
   echo "address for the lock: $address"
 }
 
 case "${1:-}" in
   add) [ $# -ge 3 ] || usage; shift; cmd_add "$@" ;;
-  check) [ $# -eq 2 ] || usage; cmd_check "$2" ;;
+  check)
+    if [ $# -eq 3 ] && [ "$2" = --whole ]; then cmd_check "$3" whole
+    elif [ $# -eq 2 ]; then cmd_check "$2"
+    else usage
+    fi ;;
   index) [ $# -eq 2 ] || usage; cmd_index "$2" ;;
   publish)
     { [ $# -eq 4 ] || { [ $# -eq 5 ] && [ "$5" = --resume ]; }; } || usage

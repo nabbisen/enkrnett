@@ -1,5 +1,5 @@
 #!/bin/bash
-# openwrt/store.sh publish, with a lock of three small files (ENK-BUILD-007): the files, the index
+# openwrt/store.sh publish, with a lock of small files (ENK-BUILD-007): the public files, the index
 # and the document that says where their source is (RFC 018 §1.9; ENK-BUILD-012, 016; the
 # document's own tests are in source.sh). No network: a stand-in for gh keeps a repository's
 # releases in a folder.
@@ -27,7 +27,10 @@ cp "$REPO/openwrt/source_document.py" "$ROOT/openwrt/"
 printf 'an SDK\n' > "$T/files/sdk.tar.zst"
 printf 'an Image Builder\n' > "$T/files/ib.tar.zst"
 printf 'a package\n' > "$T/files/one.apk"
+printf 'a tree\n' > "$T/files/openwrt-aaaa.tar"
+printf 'another tree\n' > "$T/files/openwrt-bbbb.tar"
 SDK=$(sha_of "$T/files/sdk.tar.zst"); IB=$(sha_of "$T/files/ib.tar.zst"); ONE=$(sha_of "$T/files/one.apk")
+TA=$(sha_of "$T/files/openwrt-aaaa.tar"); TB=$(sha_of "$T/files/openwrt-bbbb.tar")
 UP=https://upstream.invalid/releases/9.9.9
 cat > "$ROOT/openwrt/lock/inputs.json" <<EOF
 {"format": 1, "openwrt": {"baseline": "9.9", "release": "9.9.9", "downloads": "$UP", "targets": {"t/a": {
@@ -35,27 +38,29 @@ cat > "$ROOT/openwrt/lock/inputs.json" <<EOF
   "image_builder": {"url": "$UP/targets/t/a/ib.tar.zst", "sha256": "$IB"}}}}}
 EOF
 cat > "$ROOT/openwrt/lock/packages/first.json" <<EOF
-{"format": 1, "read_on": "2000-01-02", "source": {"branch": "openwrt-9.9", "target_revision": "r1-aaaa",
+{"format": 1, "profile": "dev", "read_on": "2000-01-02", "source": {"branch": "openwrt-9.9", "target_revision": "r1-aaaa",
   "feed_revision_not_later_than": "bbbb", "feeds": []},
  "from_image_builder": [{"name": "kernel", "version": "6.0-r1", "file": "kernel.apk", "origin": "feeds/base/kernel/linux", "license": "GPL-2.0-only"}],
  "packages": [{"name": "one", "version": "1.0~1", "path": "packages/x/base/one.apk", "sha256": "$ONE", "origin": "feeds/base/libs/one", "license": null}]}
 EOF
-# The record of the source files, and the notice of the package that states no licence. The source
-# files are the three files again, so that the store has three.
+# The record of the source files, and the notice of the package that states no licence. The public
+# files are three: the package and the two trees; the records and the archive are the package's
+# bytes again.
 record() {
   cat > "$ROOT/openwrt/lock/source.json" <<EOF
 {"format": 1, "repository": "https://upstream.invalid/openwrt.git",
- "trees": [{"commit": "aaaa", "file": "openwrt-aaaa.tar", "sha256": "$SDK"}, {"commit": "bbbb", "file": "openwrt-bbbb.tar", "sha256": "$IB"}],
+ "trees": [{"commit": "aaaa", "file": "openwrt-aaaa.tar", "sha256": "$TA"}, {"commit": "bbbb", "file": "openwrt-bbbb.tar", "sha256": "$TB"}],
  "targets": {"t/a": [{"file": "config.buildinfo", "sha256": "$ONE", "read_from": "$UP/targets/t/a/config.buildinfo"},
    {"file": "feeds.buildinfo", "sha256": "$ONE", "read_from": "$UP/targets/t/a/feeds.buildinfo"},
    {"file": "version.buildinfo", "sha256": "$ONE", "read_from": "$UP/targets/t/a/version.buildinfo"}]},
- "archives": [{"file": "one.tar.xz", "sha256": "$ONE", "trees": ["bbbb"]}]}
+ "archives": [{"file": "one.tar.xz", "sha256": "$ONE", "fetched_for": [{"tree": "bbbb", "recipe": "feeds/base/libs/one"}]}]}
 EOF
 }
 record
 mkdir -p "$ROOT/openwrt/lock/notices"
 echo "the notice of one" > "$ROOT/openwrt/lock/notices/one.txt"
-printf '{"packages": {"one": {"archive": "%s", "members": ["one/LICENCE"], "read_on": "2000-01-03"}}}' "$ONE" > "$ROOT/openwrt/lock/notices.json"
+printf '{"packages": {"one": {"archive": "%s", "members": ["one/LICENCE"], "read_on": "2000-01-03", "reason": "states-none"}}}' "$ONE" > "$ROOT/openwrt/lock/notices.json"
+echo '{"profiles": {"dev": {"read_at": "r1", "parts": []}}}' > "$ROOT/openwrt/lock/image-parts.json"
 mkdir -p "$T/store"
 "$REPO/openwrt/store.sh" add "$T/store" "$T"/files/* > /dev/null
 
@@ -67,6 +72,8 @@ cat > "$T/bin/gh" <<'EOF'
 # and body, and its own word on stderr. $GH/fail-upload: "NAME STATUS TIMES", that upload fails so
 # often, with that HTTP status or with "none" for no answer, and leaves an unfinished asset.
 # $GH/refuse-download, $GH/refuse-publish: a 403 there. $GH/times: when each such request came.
+# $GH/fail-publish: "STATUS DONE", the publication is answered with that status or with "none",
+# and is done when DONE is "yes"; $GH/unreadable-after-publish: the release cannot be read after it.
 # $GH/fail-after-uploads: that many uploads succeed, the next is refused. $GH/damage: the name of
 # an upload whose bytes are stored wrong. $GH/lose: the name of an upload that is not stored.
 # $GH/fail-listing: the list of releases cannot be read. The list is behind, as the host's is:
@@ -129,6 +136,8 @@ elif args[:2] == ["api", "-H"]:
         sys.exit("gh: You have exceeded a secondary rate limit (HTTP 403)")
     sys.stdout.buffer.write(open(f"{GH}/blob-{args[3].rsplit('/', 1)[1]}", "rb").read())
 elif args[0] == "api" and args[1].startswith("repos/") and args[2:] == ["--jq", ".draft"]:
+    if os.path.exists(f"{GH}/unreadable-after-publish") and "--method PATCH" in open(f"{GH}/log").read():
+        sys.exit("gh: Server Error (HTTP 502)")
     print("true" if release(args[1].rsplit("/", 1)[1])["draft"] else "false")
 elif args[:3] == ["api", "--method", "DELETE"]:
     r, a = asset(args[3].rsplit("/", 1)[1])
@@ -140,6 +149,16 @@ elif args[:3] == ["api", "--method", "PATCH"]:
     assert args[4:] == ["-F", "draft=false", "-f", "make_latest=false"], args
     if os.path.exists(f"{GH}/refuse-publish"):
         fail(403, "You have exceeded a secondary rate limit")
+    order = f"{GH}/fail-publish"
+    if os.path.exists(order):
+        status, done = open(order).read().split()
+        if done == "yes":
+            r["draft"] = False
+            state["tags"].append(r["tag_name"])
+            save()
+        if status == "none":
+            sys.exit("error connecting to api.github.com")
+        fail(int(status), "Server Error")
     r["draft"] = False
     state["tags"].append(r["tag_name"])
     save()
@@ -204,7 +223,7 @@ set_state() { python3 -c "
 import json; p='$GH/state.json'; s=json.load(open(p))
 $1
 json.dump(s, open(p,'w'))"; }
-first=$(printf '%s\n' "$SDK" "$IB" "$ONE" | LC_ALL=C sort | tr '\n' ' ')
+first=$(printf '%s\n' "$TA" "$TB" "$ONE" | LC_ALL=C sort | tr '\n' ' ')
 
 # ----- a whole run -----------------------------------------------------------------------------
 empty_repository
@@ -214,6 +233,7 @@ expect "it prints the address for the lock" says "https://github.com/owner/store
 expect "the files go first, then the index, then the document" test "$(uploads)" = "${first}INDEX.tsv SOURCE.md "
 expect "the release is published" test "$(of "r['draft']")" = False
 expect "it holds five assets" test "$(of "len(r['assets'])")" -eq 5
+expect "  none of them a build archive of the lock" test "$(of "sum(a['name'] in ('$SDK', '$IB') for a in r['assets'])")" -eq 0
 expect "every asset is read back before the release is published" test "$(sed -n '/--method PATCH/q; /^api -H/p' "$GH/log" | wc -l)" -eq 5
 expect "the document beside the files is that of the release" grep -qF 'This is release `9.9.9-1` of the Enkrnett input store.' "$GH/blob-$(asset_id SOURCE.md)"
 
@@ -314,8 +334,8 @@ draft_of_a_run() {
   rm "$GH/fail-after-uploads"
 }
 draft_of_a_run
-set_state "[a for a in s['releases'][0]['assets'] if a['name']=='$SDK'][0]['state']='starter'"
-echo damaged >> "$GH/blob-$(asset_id "$IB")"
+set_state "[a for a in s['releases'][0]['assets'] if a['name']=='$TA'][0]['state']='starter'"
+echo damaged >> "$GH/blob-$(asset_id "$TB")"
 publish --resume
 expect "--resume repairs a draft" test "$rc" -eq 0 -a "$(of "r['draft']")" = False
 expect "it removes the incomplete asset and the wrong one, and remakes the index" test "$(grep -c -- '--method DELETE' "$GH/log")" -eq 3
@@ -336,7 +356,7 @@ expect "the run names them" says "wrong bytes in the draft: $ONE"
 expect "no publication was asked for" test "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
 
 empty_repository
-printf '%s' "$IB" > "$GH/lose"
+printf '%s' "$TB" > "$GH/lose"
 publish
 expect "a draft that lacks a file after the uploads is not published" test "$rc" -ne 0 -a "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
 expect "the run says so" says "does not hold exactly the files"
@@ -346,23 +366,23 @@ tries() { grep -c "^api --method POST https://uploads[^?]*?name=$1 " "$GH/log" |
 removals() { grep -c -- '^api --method DELETE' "$GH/log" || true; }
 for status in 502 500 none; do
   empty_repository
-  echo "$IB $status 1" > "$GH/fail-upload"
+  echo "$TB $status 1" > "$GH/fail-upload"
   publish
   expect "an upload answered with $status once is made again, and the publication ends" test "$rc" -eq 0 -a "$(of "r['draft']")" = False
-  expect "  that file twice, the others once" test "$(tries "$IB")" -eq 2 -a "$(uploads | wc -w)" -eq 6
+  expect "  that file twice, the others once" test "$(tries "$TB")" -eq 2 -a "$(uploads | wc -w)" -eq 6
   expect "  after what the first try left is removed" test "$(removals)" -eq 1 -a "$(of "len(r['assets'])")" -eq 5
   expect "  and after a wait" grep -qx 'sleep 10' "$GH/log"
 done
 empty_repository
-echo "$IB 502 2" > "$GH/fail-upload"
+echo "$TB 502 2" > "$GH/fail-upload"
 publish
-expect "an upload that fails twice is made a third time" test "$rc" -eq 0 -a "$(tries "$IB")" -eq 3
+expect "an upload that fails twice is made a third time" test "$rc" -eq 0 -a "$(tries "$TB")" -eq 3
 expect "  the wait growing" test "$(grep -E '^sleep (10|20)$' "$GH/log" | tr '\n' ' ')" = "sleep 10 sleep 20 "
 
 empty_repository
-echo "$IB 502 9" > "$GH/fail-upload"
+echo "$TB 502 9" > "$GH/fail-upload"
 publish
-expect "an upload that fails three times stops the run" test "$rc" -ne 0 -a "$(tries "$IB")" -eq 3
+expect "an upload that fails three times stops the run" test "$rc" -ne 0 -a "$(tries "$TB")" -eq 3
 expect "  what was left removed before the second and the third try" test "$(removals)" -eq 2
 expect "  nothing is published" test "$(of "r['draft']")" = True -a "$(grep -c -- '--method PATCH' "$GH/log")" -eq 0
 expect "  the run says what the host said" says "Error updating policy (HTTP 502)"
@@ -373,10 +393,10 @@ expect "  and that --resume goes on" says "--resume"
 last_request() { [ "$(sed -n "/?name=$1 /,\$p" "$GH/log" | grep -c '^api ')" -eq 1 ]; }
 for status in 422 403 429; do
   empty_repository
-  echo "$IB $status 9" > "$GH/fail-upload"
+  echo "$TB $status 9" > "$GH/fail-upload"
   publish
   expect "an upload answered with $status stops the run" test "$rc" -ne 0 -a "$(of "r['draft']")" = True
-  expect "  sent once, and nothing after it" last_request "$IB"
+  expect "  sent once, and nothing after it" last_request "$TB"
   expect "  nothing is removed" test "$(removals)" -eq 0
   expect "  the run says what the host said" says "(HTTP $status)"
   expect "  and that --resume goes on" says "--resume"
@@ -415,12 +435,52 @@ t = [float(x) for x in open('$GH/times').read().split()]
 # The stand-in notes the time when it has started, which is not exactly when the request left.
 sys.exit(0 if len(t) == 7 and min(b - a for a, b in zip(t, t[1:])) > 0.9 else 1)"
 
+# ----- the request that publishes fails by a fault -----------------------------------------------
+# $GH/fail-publish: "STATUS DONE": the answer is that status, or none; DONE says whether the host
+# published all the same.
+for status in 502 none; do
+  empty_repository
+  echo "$status yes" > "$GH/fail-publish"
+  publish
+  expect "publication answered with $status and done: the run ends well" test "$rc" -eq 0 -a "$(of "r['draft']")" = False
+  expect "  it says that the release is published" says "and the release is published"
+  expect "  and gives the address" says "https://github.com/owner/store/releases/download/9.9.9-1"
+  expect "  the publication was asked for once" test "$(grep -c -- '--method PATCH' "$GH/log")" -eq 1
+  empty_repository
+  echo "$status no" > "$GH/fail-publish"
+  publish
+  expect "publication answered with $status and not done: the run fails" test "$rc" -ne 0 -a "$(of "r['draft']")" = True
+  expect "  and says that --resume goes on" says "--resume"
+done
+empty_repository
+echo "502 yes" > "$GH/fail-publish"
+touch "$GH/unreadable-after-publish"
+publish
+expect "a release that cannot be read then is not called unpublished" test "$rc" -ne 0
+expect "  the run says that it does not know" says "whether 9.9.9-1 is published is not known"
+expect "  and nowhere that nothing is published" test "$(grep -ci 'nothing is published' <<< "$out")" -eq 0
+
 # ----- what is refused before anything is created ----------------------------------------------
+# A build archive among the files to send: a source file of the record with an SDK's bytes.
+cp "$ROOT/openwrt/lock/source.json" "$T/source.aside"
+python3 - "$ROOT/openwrt/lock/source.json" "$SDK" <<'EOF'
+import json, sys
+path, sha = sys.argv[1:]
+record = json.load(open(path))
+record["archives"].append({"file": "sdk.tar.zst", "sha256": sha, "fetched_for": [{"tree": "bbbb", "recipe": "feeds/base/libs/one"}]})
+json.dump(record, open(path, "w"))
+EOF
+empty_repository
+publish
+expect "a build archive is not sent: the run stops before anything is created" test "$rc" -ne 0 -a ! -s "$GH/log"
+expect "  and names it" says "is a build archive of the lock, which is not passed on"
+cp "$T/source.aside" "$ROOT/openwrt/lock/source.json"
+
 empty_repository
 rm "$ROOT/openwrt/lock/notices/one.txt"
 publish
 expect "without a notice nothing is published" test "$rc" -ne 0 -a ! -s "$GH/log"
-expect "and the package is named" says "the package one states no licence and has no notice"
+expect "and the package is named" says "the package one has a notice in notices.json and not its file"
 echo "the notice of one" > "$ROOT/openwrt/lock/notices/one.txt"
 
 # One release takes 998 files beside the index and the document. 999: the three, and 996 more
@@ -434,13 +494,13 @@ for n in range(996):
     data = f"source {n}\n".encode()
     sha = hashlib.sha256(data).hexdigest()
     open(f"{store}/{sha}", "wb").write(data)
-    record["archives"].append({"file": f"{n}.tar.xz", "sha256": sha, "trees": ["bbbb"]})
+    record["archives"].append({"file": f"{n}.tar.xz", "sha256": sha, "fetched_for": [{"tree": "bbbb", "recipe": "feeds/base/libs/one"}]})
 json.dump(record, open(path, "w"))
 EOF
 empty_repository
 publish
 expect "more than 998 files are refused before anything is created" test "$rc" -ne 0 -a ! -s "$GH/log"
-expect "the run says which limit" says "999 files and one release takes 998"
+expect "the run says which limit" says "999 public files and one release takes 998"
 rm -rf "$T/store"; mv "$T/store.aside" "$T/store"
 record
 
@@ -452,7 +512,7 @@ python3 - "$ROOT/openwrt/lock/source.json" "$LARGE" <<'EOF'
 import json, sys
 path, sha = sys.argv[1:]
 record = json.load(open(path))
-record["archives"].append({"file": "large.tar.xz", "sha256": sha, "trees": ["bbbb"]})
+record["archives"].append({"file": "large.tar.xz", "sha256": sha, "fetched_for": [{"tree": "bbbb", "recipe": "feeds/base/libs/one"}]})
 json.dump(record, open(path, "w"))
 EOF
 empty_repository

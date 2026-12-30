@@ -70,12 +70,21 @@ expect "add leaves no part of a refused file" test "$(ls -A "$T/store" | wc -l)"
 fresh
 run store check "$T/store"
 expect "check passes on a complete store" test "$rc" -eq 0
-expect "check counts hashes, not places" says "3 of 3 files"
+expect "check counts the public files, hashes and not places" says "1 of 1 public files of the lock are in"
+run store check --whole "$T/store"
+expect "check --whole counts the build archives as well" says "3 of 3 files of the lock, the build archives included, are in"
 
 rm "$T/store/$SDK"
 run store check "$T/store"
-expect "check fails when a file is missing" test "$rc" -ne 0
+expect "a store without a build archive passes: it is no public file" test "$rc" -eq 0
+run store check --whole "$T/store"
+expect "check --whole fails without one" test "$rc" -ne 0
 expect "check names the missing hash and file" says "missing      $SDK  sdk.tar.zst"
+
+fresh; rm "$T/store/$ONE"
+run store check "$T/store"
+expect "check fails when a package is missing" test "$rc" -ne 0
+expect "  and names it" says "missing      $ONE  one.apk"
 
 fresh; printf 'a packagf\n' > "$T/store/$ONE"
 run store check "$T/store"
@@ -83,13 +92,13 @@ expect "check fails when a byte is changed" test "$rc" -ne 0
 expect "check names the changed file" says "wrong bytes  $ONE  one.apk"
 
 fresh; rm "$T/store/$SDK"; printf 'x' >> "$T/store/$IB"
-run store check "$T/store"
+run store check --whole "$T/store"
 expect "check reports the first of two failures" says "missing      $SDK"
 expect "check reports the second of two failures" says "wrong bytes  $IB"
 expect "check counts both" says "2 of 3 files"
 
 fresh; rm "$T/store/$IB"; mkdir "$T/store/$IB"
-run store check "$T/store"
+run store check --whole "$T/store"
 expect "check does not pass a file it cannot read" test "$rc" -ne 0
 expect "check says it cannot read it" says "unreadable   $IB"
 
@@ -99,22 +108,24 @@ expect "check fails on a directory that is not there" test "$rc" -ne 0
 # ----- index -----------------------------------------------------------------------------------
 fresh
 line() { printf '%s\t%s\t%s\t%s\n' "$1" "$(stat -c %s "$T/store/$1")" "$2" "$3"; }
-expected=$({ line "$SDK" sdk.tar.zst "$UP/targets/t/a/sdk.tar.zst"
-             line "$IB" ib.tar.zst "$UP/targets/t/a/ib.tar.zst"
-             line "$ONE" one.apk "$UP/packages/x/base/one.apk"
+expected=$({ line "$ONE" one.apk "$UP/packages/x/base/one.apk"
              line "$ONE" one.apk "$UP/packages/y/base/one.apk"; } | LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k4,4)
 run store index "$T/store"
-expect "index has one line for every hash and place" test "$rc" -eq 0 -a "$out" = "$expected"
+expect "index has one line for every public file and place" test "$rc" -eq 0 -a "$out" = "$expected"
 first=$out
 run store index "$T/store"
 expect "index gives the same bytes twice" test "$out" = "$first"
 expect "index names no path of this host" silent_on "$T"
 
-rm "$T/store/$IB"
+expect "index names no build archive" silent_on "$SDK"
+printf 'another package\n' > "$T/two.apk"; TWO=$(sha_of "$T/two.apk")
+cp "$ROOT/openwrt/lock/packages/first.json" "$T/first.json"
+printf '{"format": 1, "packages": [{"path": "packages/x/base/two.apk", "sha256": "%s"}]}' "$TWO" > "$ROOT/openwrt/lock/packages/first.json"
 run store index "$T/store"
 expect "index fails on a hash the store lacks" test "$rc" -ne 0
-expect "index names it" says "lacks $IB  ib.tar.zst"
-expect "index prints no part of an index then" silent_on "$SDK"
+expect "index names it" says "lacks $TWO  two.apk"
+expect "index prints no part of an index then" silent_on "$ONE"
+cp "$T/first.json" "$ROOT/openwrt/lock/packages/first.json"
 
 # ----- check, an address -----------------------------------------------------------------------
 # The stand-in serves $SERVED. A file .fail-<hash> there holds how many transfers of that hash
@@ -135,7 +146,8 @@ EOF
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/sleep"
 chmod +x "$T/bin/curl" "$T/bin/sleep"
 export SERVED="$T/served" FETCHED="$T/fetched"
-address() { : > "$FETCHED"; PATH="$T/bin:$PATH" store check https://store.invalid/release; }
+# Over the whole store, so that there are three files to fetch.
+address() { : > "$FETCHED"; PATH="$T/bin:$PATH" store check --whole https://store.invalid/release; }
 serve() { rm -rf "$SERVED"; cp -r "$T/store" "$SERVED"; }
 fetches() { grep -cF -- "$1" "$FETCHED" || true; }
 
@@ -143,6 +155,9 @@ fresh; serve
 run address
 expect "check passes on an address that serves every file" test "$rc" -eq 0
 expect "check fetches every file of an address" test "$(sort -u "$FETCHED" | wc -l)" -eq 3
+: > "$FETCHED"
+run env PATH="$T/bin:$PATH" "$REPO/openwrt/store.sh" check https://store.invalid/release
+expect "  and without --whole no build archive" test "$rc" -eq 0 -a "$(cat "$FETCHED")" = "https://store.invalid/release/$ONE"
 
 echo 2 > "$SERVED/.fail-$SDK"
 run address
@@ -192,21 +207,23 @@ cat > "$ROOT/openwrt/lock/source.json" <<EOF
 {"format": 1, "repository": "https://upstream.invalid/openwrt.git",
  "trees": [{"commit": "aaaa", "file": "openwrt-aaaa.tar", "sha256": "$TREE"}],
  "targets": {"t/a": [{"file": "config.buildinfo", "sha256": "$CONFIG", "read_from": "$UP/targets/t/a/config.buildinfo"}]},
- "archives": [{"file": "one.tar.xz", "sha256": "$SOURCE", "trees": ["aaaa", "bbbb"]}]}
+ "archives": [{"file": "one.tar.xz", "sha256": "$SOURCE",
+   "fetched_for": [{"tree": "aaaa", "recipe": "feeds/base/libs/one"}, {"tree": "bbbb", "recipe": "feeds/base/libs/one"}]}]}
 EOF
 run store check "$T/store"
-expect "check fails on a missing source file as on a missing input" test "$rc" -ne 0
+expect "check fails on a missing source file as on a missing package" test "$rc" -ne 0
 expect "check names a missing source archive" says "missing      $SOURCE  one.tar.xz"
 expect "check names a missing tree" says "missing      $TREE  openwrt-aaaa.tar"
 expect "check names a missing record" says "missing      $CONFIG  config.buildinfo"
-expect "check counts inputs and source together" says "3 of 6 files"
+expect "check counts packages and source together" says "3 of 4 public files"
 store add "$T/store" "$T/openwrt-aaaa.tar" "$T/config.buildinfo" "$T/one.tar.xz" > /dev/null
 run store check "$T/store"
 expect "check passes when the source files are there" test "$rc" -eq 0
 run store index "$T/store"
 expect "index gives a tree its repository and commit" says "$(printf '%s\t7\topenwrt-aaaa.tar\thttps://upstream.invalid/openwrt.git aaaa' "$TREE")"
 expect "index gives a record its address" says "$(printf 'config.buildinfo\t%s' "$UP/targets/t/a/config.buildinfo")"
-expect "index has a line for each tree that names an archive" test "$(grep -c "^$SOURCE" <<< "$out")" -eq 2
+expect "index has a line for each tree and recipe that fetched an archive" test "$(grep -c "^$SOURCE" <<< "$out")" -eq 2
+expect "  with the commit and the recipe" says "$(printf 'one.tar.xz\taaaa feeds/base/libs/one')"
 rm "$ROOT/openwrt/lock/source.json"
 run store check "$T/store"
 expect "a lock without a record of its source is not checked as if it had none" test "$rc" -ne 0

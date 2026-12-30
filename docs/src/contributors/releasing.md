@@ -34,16 +34,21 @@ operator. The design is `docs/src/design/build.md` §7 and `release.md`; this pa
      package list changes; the diff is reviewed like code. The script reads the live feeds this
      once; every build afterwards reads only the lock.
    - `Cargo.lock`, `ui/package-lock.json`, `openwrt/patches/*.patch`: committed with the tree.
-   - `openwrt/lock/source.json`: the source of the files the other two name, written by
-     `openwrt/lock-source.sh STORE-DIR` after a relock and never by hand (ENK-BUILD-016). The
-     tool reads OpenWrt's repository, lets OpenWrt's own `make download` fetch every source
-     archive, and adds all of it to the store directory; it needs what OpenWrt's prerequisite
-     check asks of a build host, and takes a long while. It stops at anything the record would
-     not be true of. A package that states no licence needs its notice first:
-     `openwrt/lock/notices/<package>.txt`, the text word for word, and its entry in
-     `notices.json`. The project's owner decides, from the conditions, that the package may be
-     passed on and which files of its source archive are the notice; no tool decides that. The
-     text is taken out of the archive unchanged, and the tool compares it byte for byte.
+   - `openwrt/lock/image-parts.json`: for each profile, what its image takes out of the Image
+     Builder besides the kernel and packages, read by a person from the profile's image recipe.
+     A new profile needs its entry, an empty list included.
+   - `openwrt/lock/source.json`: the source of the packages and of what an image takes out of the
+     Image Builder, written by `openwrt/lock-source.sh STORE-DIR` after a relock and never by
+     hand (ENK-BUILD-016). `STORE-DIR` holds the lock's packages. The tool reads OpenWrt's
+     repository, lets OpenWrt's own download of each recipe fetch its source, and adds all of it
+     to the store directory; it needs what OpenWrt's prerequisite check asks of a build host, and
+     compiles a few programs of the host. It stops at anything the record would not be true of.
+     A package that states no licence, or installs a file under `/lib/firmware`, needs its notice
+     first: `openwrt/lock/notices/<package>.txt`, the text word for word, and its entry in
+     `notices.json` with its reason. The project's owner decides, from the conditions, that the
+     package may be passed on and which files of its source archive are the notice; no tool
+     decides that. The text is taken out of the archive unchanged, and the tool compares it byte
+     for byte.
 4. The carried patches are reviewed for removal (checklist item 8): each header names its upstream
    commit and removal condition. A patch that no longer applies to the locked package stops the
    image build with that message.
@@ -77,9 +82,9 @@ The artifact `enkrnett-release-unsigned` is the release directory without signat
 | `enkrnett-VERSION-BASELINE-PROFILE-sysupgrade.bin`, `…-factory.bin` | The images, named per ENK-RLS-002; the vendor kind from the profile |
 | `enkrnett-VERSION-BASELINE-PROFILE.manifest`, `….build.json` | The package list of each image; sizes, hashes, the comparison result |
 | `SHA256SUMS`, `SHA512SUMS` | Of every image |
-| `lock/` | `inputs.json`, `packages/*.json`, `source.json`, `notices.json` and `notices/`, `Cargo.lock`, `ui-package-lock.json`, `patches/`, with their own `SHA256SUMS` |
+| `lock/` | `inputs.json`, `packages/*.json`, `source.json`, `image-parts.json`, `notices.json` and `notices/`, `Cargo.lock`, `ui-package-lock.json`, `patches/`, with their own `SHA256SUMS` |
 | `build-report.md` | The table the release notes copy: image, size, hash, built twice identical or not |
-| `source.md` | Where the source is (ENK-BUILD-012), made from the lock and `source.json` by `openwrt/source_document.py`: the store's release that holds OpenWrt's files and their source; how exact the revisions are; every package of the released images with its recipe directory and licence; the notices of the packages that state none; the carried patches and Enkrnett's own source. It is refused for a lock that names no store |
+| `source.md` | Where the source is (ENK-BUILD-012), made from the lock and `source.json` by `openwrt/source_document.py`: the store's release that holds OpenWrt's packages and their source; how exact the revisions are; every package of the released images with its recipe directory and licence; what an image takes out of the Image Builder; the notices of the packages passed on under one; the carried patches and Enkrnett's own source. It is refused for a lock that names no store |
 
 The `vm` workflow builds the x86-64 successor images the same way (from the lock, through
 `tests/vm/successor.sh`) and installs them on the test VM, so the release build path is

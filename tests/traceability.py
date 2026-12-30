@@ -139,7 +139,7 @@ INSPECTION = {
     "ENK-BUILD-009": "openwrt/build-mips.sh --twice (the daemon, identical 2026-11-27) and the ui job's second vite build with diff -r (identical), both on every CI run (.github/workflows/ci.yml)",
     "ENK-BUILD-010": "openwrt/build-image.sh --twice compares every image of a profile and records built_twice_identical in the build report; CI job images does it for both Tier 1 profiles; openwrt/release-assemble.sh writes build-report.md for the release notes; 2026-11-27: every image identical",
     "ENK-BUILD-011": "openwrt/build-mips.sh, .github/workflows/ci.yml",
-    "ENK-BUILD-012": "openwrt/release-assemble.sh: images, SHA256SUMS/SHA512SUMS, lock/ (inputs, package locks, source.json and notices, Cargo and UI locks, patches), source.md (openwrt/source_document.py: where the source of every program is, every package with its recipe directory and licence, the notices of those that state none; the source itself in the input store, openwrt/lock-source.sh), build-report.md, index.json; the signatures are the signing host's (docs/src/contributors/releasing.md §4, §5)",
+    "ENK-BUILD-012": "openwrt/release-assemble.sh: images, SHA256SUMS/SHA512SUMS, lock/ (inputs, package locks, source.json, image-parts.json and notices, Cargo and UI locks, patches), source.md (openwrt/source_document.py: where the source of every program is, every package with its recipe directory and licence, the notices of those that need one, with no licence stated or a file among the firmware files; the source itself in the input store, openwrt/lock-source.sh), build-report.md, index.json; the signatures are the signing host's (docs/src/contributors/releasing.md §4, §5)",
 }
 
 
