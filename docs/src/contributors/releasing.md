@@ -108,7 +108,7 @@ The artifact `enkrnett-release-unsigned` is the release directory without signat
 | `enkrnett-VERSION-BASELINE-PROFILE-sysupgrade.bin`, `…-factory.bin` | The images, named per ENK-RLS-002; the vendor kind from the profile |
 | `enkrnett-VERSION-BASELINE-PROFILE.manifest`, `….build.json` | The package list of each image; sizes, hashes, the comparison result |
 | `SHA256SUMS`, `SHA512SUMS` | Of every image |
-| `lock/` | `inputs.json`, `packages/*.json`, `source.json`, `image-parts.json`, `notices.json` and `notices/`, `Cargo.lock`, `ui-package-lock.json`, `patches/`, with their own `SHA256SUMS` |
+| `lock/` | `inputs.json`, `packages/*.json`, `source.json`, `image-parts.json`, `further-downloads.json`, `notices.json` and `notices/`, `Cargo.lock`, `ui-package-lock.json`, `patches/`, with their own `SHA256SUMS` |
 | `build-report.md` | The table the release notes copy: image, size, hash, built twice identical or not |
 | `source.md` | Where the source is (ENK-BUILD-012), made from the lock and `source.json` by `openwrt/source_document.py`: the store's release that holds OpenWrt's packages and their source; how exact the revisions are; every package of the released images with its recipe directory and licence; what an image takes out of the Image Builder; the notices of the packages passed on under one; the carried patches and Enkrnett's own source. It is refused for a lock that names no store |
 

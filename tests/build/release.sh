@@ -67,6 +67,7 @@ X
 echo "the notice of one" > "$R/openwrt/lock/notices/one.txt"
 printf '{"packages": {"one": {"archive": "%s", "members": ["one/LICENCE"], "read_on": "2000-01-03", "reason": "states-none"}}}' "$SOURCE" > "$R/openwrt/lock/notices.json"
 echo '{"profiles": {"p": {"read_at": "r1", "parts": []}}}' > "$R/openwrt/lock/image-parts.json"
+echo '{"files": []}' > "$R/openwrt/lock/further-downloads.json"
 
 "$R/openwrt/store.sh" add "$T/store" "$T"/files/* > /dev/null
 cat > "$T/bin/curl" <<X
@@ -99,6 +100,7 @@ serve() { rm -rf "$T/served"; cp -r "$T/$1" "$T/served"; }
 serve public
 assemble
 expect "with the public files at the lock's address the release is assembled" test "$rc" -eq 0 -a -f "$OUT/SHA256SUMS" -a -f "$OUT/source.md"
+expect "  its lock carries the record of further downloads" cmp -s "$R/openwrt/lock/further-downloads.json" "$OUT/lock/further-downloads.json"
 expect "which asks for the public files alone" says "2 of 2 public files of the lock"
 expect "the report names the address" reports "from the input store, $STORE_ADDRESS"
 expect "and says the offline place was not checked" reports "the offline place was not checked."

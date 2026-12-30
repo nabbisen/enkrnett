@@ -96,7 +96,8 @@ cat "$OUT/SHA256SUMS" | sed 's/^/  /'
 echo "## the lock (ENK-BUILD-007)"
 cp "$LOCK" "$OUT/lock/inputs.json"
 cp "$ROOT"/openwrt/lock/packages/*.json "$OUT/lock/packages/"
-cp "$ROOT/openwrt/lock/source.json" "$ROOT/openwrt/lock/image-parts.json" "$ROOT/openwrt/lock/notices.json" "$OUT/lock/"
+cp "$ROOT/openwrt/lock/source.json" "$ROOT/openwrt/lock/image-parts.json" \
+  "$ROOT/openwrt/lock/further-downloads.json" "$ROOT/openwrt/lock/notices.json" "$OUT/lock/"
 mkdir -p "$OUT/lock/notices" && cp "$ROOT"/openwrt/lock/notices/*.txt "$OUT/lock/notices/"
 cp "$ROOT/Cargo.lock" "$OUT/lock/Cargo.lock"
 cp "$ROOT/ui/package-lock.json" "$OUT/lock/ui-package-lock.json"
