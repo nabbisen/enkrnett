@@ -216,6 +216,44 @@ the project does not, having the offline place. If OpenWrt's keeping of its rele
 fails, the store can take them in then: it returns a file given its hash, whatever the file.
 The other direction is closed, because a release of the store cannot be taken back.
 
+**What CI keeps between runs (owner, D-30).** The paragraph above was written before its cost
+was measured. With the first push after it, on 2026-12-30 and 31, OpenWrt's download host gave
+CI's runners 50 to 150 KB/s. A run reads 795 MB of archives. The trunk needed five attempts to
+turn green and then stayed red on a commit with nothing wrong in it. A trunk whose colour tells
+how another project's server is doing says nothing of the commit, and every run asked OpenWrt's
+volunteers for 795 MB again.
+
+So CI may keep the five archives between runs, as it has always kept the other tools this section
+sets beside them, the Rust toolchain, the crates and the UI's packages.
+
+| | |
+|---|---|
+| Kept | Each Image Builder and SDK archive of the lock, under its SHA-256, as soon as it has that hash |
+| Used | Only when its bytes still have that hash. A copy that has not is fetched again from OpenWrt |
+| Never kept | A package, and anything unpacked. That the store answers for the packages is what every run proves, and a kept package is what hid the hole of 2026-12 |
+| A run reads OpenWrt | Only for an archive CI holds no copy of: the first run after a lock names a new one, which is the proof ENK-BUILD-014 asks of that commit, or after CI's host dropped its copy |
+| Who can read the copies | Whoever can open a pull request. They are OpenWrt's public files, and nothing of the project's |
+| Who can write one the trunk reads | Only a run on the trunk. And a copy is never trusted: the hash is checked on every use |
+| What the runs no longer show | That OpenWrt still serves each archive. A weekly reading shows it instead: OpenWrt's own list of hashes for the archive's directory names the file with the lock's hash |
+
+Nothing else of the line above moves. The archives are in no public store and are published
+nowhere; a copy in CI is a working copy at the project's service provider. A build outside CI
+reads them from OpenWrt, or from a whole store.
+
+**What CI keeps of a build (owner, D-29).** From 2026-11-26 the job that builds the images
+uploaded the whole release directory as an artifact of the run, the images in it. An artifact of
+a public repository can be fetched by anyone with an account at the host, for 90 days. That was a
+second door beside the signed release, which nobody had decided, while the project says that no
+image is published (ENK-RF-005). It was found on 2026-12-31, and the artifacts were deleted on
+2027-01-01.
+
+| | |
+|---|---|
+| CI keeps of a build | Its record: the documents of the release directory, which are the hashes, the manifests, the reports, the lock and the document about the source |
+| CI does not keep | Any file whose hash the record lists: no image, and not the project's own package |
+| Why that is enough | The lock builds every image again, byte for byte. A release is signed from a rebuild on a second host whose hashes equal the record's |
+| A file that one job hands to the next | Kept for the shortest time the host allows, one day. It is the project's own program and nothing of a device |
+
 *How a build is pointed.* Without a setting it does what the lock says: the packages from the
 lock's store, the two archives from OpenWrt. Pointed at a store of one's own (a directory or an
 address), it reads everything there, the two archives as well, and nothing anywhere else: that
@@ -308,8 +346,11 @@ files of ENK-BUILD-016 shall be listed beside the lock, apart from the inputs.*
 the project's input store by its SHA-256, and from nowhere else. Of OpenWrt's own servers a
 build shall read only the Image Builder and SDK archives that the lock names, and shall use
 none before it has the lock's SHA-256. No build shall read a package feed. CI shall keep no
-copy of any of these files between runs.* *Verification:* CI: the build jobs fetch the
-archives, then run with OpenWrt's download host unreachable, and fail when it answers.
+copy of a package between runs. It may keep the Image Builder and SDK archives that the lock
+names, each under its SHA-256, and shall use one only when its bytes have that hash.*
+*Verification:* CI: the build jobs bring the archives into place, then run with OpenWrt's
+download host unreachable, and fail when it answers; once a week, a reading of OpenWrt's list of
+hashes for every archive of the lock.
 
 **ENK-BUILD-012 (changed).** *Every release shall publish, beside the images: the lock, the
 hashes, the signatures, and a document that says where the source of every program in the
@@ -348,6 +389,12 @@ archive that is the source of none of these. The source shall be
 public with the store's first file. A package that states no licence, or that installs a file
 among the firmware files, shall be locked only with its notice in the repository.*
 *Verification:* the store's check; inspection.
+
+**ENK-BUILD-017 (new).** *No workflow shall publish an image of a device, or keep one where it
+can be fetched after the run. What a workflow keeps of a release build shall be the documents
+of the release directory, without any file whose hash they list. A file that one job hands to
+the next shall be kept no longer than the shortest time the host allows.* *Verification:* a
+test of the tool that writes the record; inspection of the workflows.
 
 **One build is not yet under ENK-BUILD-008.** The image of the test VM is assembled from the
 feed of the day (`tests/vm/image.sh`), so the VM tests run on the series' packages as they are

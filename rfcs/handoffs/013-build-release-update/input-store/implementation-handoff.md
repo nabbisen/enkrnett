@@ -27,8 +27,10 @@ fetches beside its own source is recorded and held only for a locked package; th
 headers of the toolchain are part of the source (step 2a). And before the first publication:
 what people read is plain text, whatever a file of somebody else holds (step 2a; step 4). And
 after the branch's workflows met a slow host at OpenWrt (2026-12-31): a transfer that breaks off
-is continued, and the step that fetches has a time limit of its own (step 3).
-**Size.** L, in six steps, with one hand-over in the middle that is not the team's.
+is continued, and the step that fetches has a time limit of its own (step 3). And after the
+owner's decisions D-29 and D-30 of 2027-01-01: what CI keeps between runs, and what it keeps of
+a build (step 6).
+**Size.** L, in seven steps, with one hand-over in the middle that is not the team's.
 **Report.** [report-template.md](./report-template.md). **Accepted when.**
 [acceptance-qa-checklist.md](./acceptance-qa-checklist.md).
 
@@ -49,7 +51,7 @@ what the accepted text describes.
 | Packages, and nothing that says what they were built from | The packages, and their source beside them |
 | An option, with the live tree as the default | The only place a build reads a package from. No fallback |
 | The Image Builders and SDKs, read from OpenWrt by address and hash | The same. They are OpenWrt's tools: the project uses them and does not pass them on (D-27). The offline place keeps them |
-| A cache in CI that could stand in for the source | No cache of these files in CI: every run reads the store itself |
+| A cache in CI that could stand in for the source | No cache of a package in CI: every run reads the store itself. The Image Builders and SDKs are kept by their hash (step 6, D-30) |
 | The lock's source record: the revision of the point release's tag, for every package | What each package states of itself, and the branch as it was on the day the feed was read |
 | A written offer to send the source to whoever asks, for three years | The source itself, in the store beside the packages, and a document that says where each part is |
 
@@ -513,7 +515,7 @@ began a file of 200 to 285 MB again from its first byte.
 | # | What |
 |---|---|
 | 1 | A transfer from an `https://` address into a file that breaks off is continued from the byte it reached, in the same call. Nothing is kept between calls: the partial file is the call's own and is removed when the call ends |
-| 2 | The call gives up after as many attempts in a row that added no byte as a transfer is tried in all. An attempt that added bytes does not count |
+| 2 | The call gives up after as many attempts in a row that added no byte as a transfer is tried in all. An attempt counts as getting further when the file is longer afterwards than it has been at any time in the call; so a host that begins again each time and breaks off at the same place ends the call too |
 | 3 | A host that answers a continued request with the whole file, or that cannot give the range, is asked for the file again from its first byte. Nothing is appended to bytes it does not continue |
 | 4 | Unchanged: an answer that there is no such file ends the call at once; the SHA-256 decides at the end, and bytes with a wrong hash are not fetched again |
 | 5 | Each continuation writes one line to standard error, with the file's name and the bytes it has |
@@ -536,7 +538,7 @@ image is still assembled from the feed of the day, and comes under the lock in p
 |---|---|
 | 1 | In the jobs `mips` and `images` of `ci.yml`, a first step fetches the build archives the job needs, with the function of the scripts and no fetch of its own (suggested: one command that brings the build archives of the named targets into the cache and does nothing else). From the next step on OpenWrt's download host is unreachable, by a means that makes a fetch from it fail at once. In `vm.yml` the same holds from the step after `tests/vm/image.sh` on, and every build archive the workflow needs is fetched before that |
 | 2 | In each of the three places a step follows that tries that host and **fails the job when it answers**. It stays: a block that is not in force must not pass unseen |
-| 3 | The caches of OpenWrt's files and trees are removed (`ci.yml:110–114, 137–143`; `vm.yml:52–59`). Every run fetches what it reads, the packages from the store and the build archives from OpenWrt, and unpacks it. A cache is what hid the hole this package closes; without one, every push shows that the store answers for what a build reads. For the build archives there is a second reason, and ENK-BUILD-008 says it as a requirement: whoever can open a pull request against a repository can read the caches of its trunk (GitHub's documentation, read 2026-12-31), so a cache of an Image Builder or an SDK would hand on what the project does not pass on (D-27) |
+| 3 | The caches of OpenWrt's files and trees are removed (`ci.yml:110–114, 137–143`; `vm.yml:52–59`). Every run fetches what it reads, the packages from the store and the build archives from OpenWrt, and unpacks it. A cache is what hid the hole this package closes; without one, every push shows that the store answers for what a build reads. For the build archives there is a second reason, and ENK-BUILD-008 says it as a requirement: whoever can open a pull request against a repository can read the caches of its trunk (GitHub's documentation, read 2026-12-31), so a cache of an Image Builder or an SDK would hand on what the project does not pass on (D-27). **That second reason was withdrawn, and the row changed for the build archives, by step 6 (D-30)** |
 | 4 | No job holds a credential for the store |
 | 5 | Every package is read after the block of row 1 is in force. That is the proof that none comes from OpenWrt |
 | 6 | Each step that fetches build archives has a time limit of its own (30 minutes, or another figure with its reason in the report). A slow host fails that step and no later one: a job cut in a later step reads as a fault of the commit |
@@ -605,6 +607,62 @@ moved).
 There is no option to leave the first check out. In CI it fetches every public file on every
 push, the source included; that is accepted, and it shows on every push that the source
 is still where the document says. The report gives the time it takes.
+
+### Step 6 — What CI keeps between runs, and what it keeps of a build
+
+Written 2027-01-01 on the owner's decisions D-29 and D-30 (RFC 018 §1.9; ENK-BUILD-008 changed,
+ENK-BUILD-017 new). It is also the repair of the trunk, which is red at `c4681dc` only where a job
+reads from OpenWrt.
+
+**Why.** Step 3 made every run read 795 MB from OpenWrt's download host. On 2026-12-30 and 31
+that host gave the runners 50 to 150 KB/s; the first push needed five attempts and the second
+stayed red. The continued transfer of step 3 kept every byte that came, and could not make them
+come faster. And the `images` job has uploaded the firmware images since 2026-11-26, where
+anyone with an account at the host could fetch them.
+
+**The build archives are kept by their hash (D-30).**
+
+| # | What |
+|---|---|
+| 1 | One command prints the SHA-256 of each build archive a job names, read from the lock (suggested: an option of `fetch-archives.sh`). No hash is written into a workflow |
+| 2 | In `mips`, `images` and `vm`, before the fetching step, each archive of the job is restored from the host's cache with `actions/cache/restore`: the key is `openwrt-archive-` and the hash, exact, without `restore-keys`; the path is the one file `openwrt/.cache/store/<hash>` |
+| 3 | The fetching step runs as it does now, through the same function. A restored file is used only when its bytes have the hash, which that function already sees to; one that has not is fetched from OpenWrt again |
+| 4 | Directly after the fetching step, each archive that was not restored is saved under its key with `actions/cache/save`. A failure later in the job then does not cost the archive |
+| 5 | Nothing else of OpenWrt is kept: no package, no unpacked tree, no directory. Shown after a green run on the trunk: the host's list of caches holds the five keys, the caches of the tools (Rust, npm), and nothing else |
+| 6 | The block of OpenWrt's host, the step that tests it, and "every package is read after the block" are unchanged. In `vm` the order becomes: restore, fetch, save, the test VM's image, the block, its test, the chain |
+| 7 | The fetching steps get 90 minutes each: the largest archive at 60 KB/s. A run now reads OpenWrt seldom, and a slow day should then be a slow run and not a red one. The limit of the `vm` job grows by what its fetching step gained. The 20 minutes of the image step stay |
+| 8 | No job gets a permission it has not today: `contents: read` |
+
+**The weekly reading (D-30).** What the runs no longer show, that OpenWrt still serves each
+archive, is read once a week.
+
+| # | What |
+|---|---|
+| 9 | One command: for every build archive of the lock it reads `sha256sums` in the archive's directory at OpenWrt and fails, naming the archive, unless that list names the file with the lock's hash. It downloads no archive |
+| 10 | A workflow of its own runs it on a schedule, once a week, and when started by hand; not on a push |
+| 11 | Tests with the stand-in, each made to fail once: the right list passes; another hash, a list without the name, and no list each fail and name the archive |
+
+**CI keeps the record of a build, not the build (D-29).**
+
+| # | What |
+|---|---|
+| 12 | `release-assemble.sh` can write the **record** of a release directory into a directory of its own: every file of the release directory except those that `SHA256SUMS` lists. The rule is that definition, and not a list of file endings: an image of a kind nobody thought of is left out because its hash is listed |
+| 13 | The `images` job uploads the record, and not the release directory, as the artifact `enkrnett-build-record`. The name `enkrnett-release-unsigned` is gone: there is no release in it |
+| 14 | Test in `tests/build/release.sh`, made to fail once: the record holds `SHA256SUMS`, `SHA512SUMS`, the manifests, the reports, `source.md` and `lock/`; it holds no file that `SHA256SUMS` lists, shown also with a listed file of an unusual name |
+| 15 | The two artifacts that hand a file from one job to the next, `ui-dist` and `enkrnett-mipsel_24kc`, are kept one day (`retention-days: 1`) |
+
+**Documents, in the same commits.** `releasing.md` §2 and §3: the artifact's name and content;
+the hashes of a rebuild are compared with the record's. `design/build.md`. And
+`building-and-testing.md`: what CI keeps (five archives by hash, no package), the weekly
+reading, and that a rerun of `images` alone more than a day after its run finds no package and
+needs the whole run again.
+
+**To the trunk.** `c4681dc` is not run again: a green `images` there would upload the images once
+more. Step 6 is the fix forward. A branch on top of the commit that wrote this step, pushed, with
+a pull request for `ci` and `vm` started by hand on it; both green on one commit; then `main`
+moves there in one push, without a merge commit. The caches a pull request's run saves are its
+own, so the first run on `main` reads OpenWrt once more: that is expected. The report says how
+long each fetching step took in both.
 
 ## 3. Documents
 
