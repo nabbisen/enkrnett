@@ -10,12 +10,15 @@
 # and SDKs included. The offline place, when given, is checked for every file.
 #
 #   openwrt/release-assemble.sh VERSION [--images DIR] [--out DIR] [--offline-store DIR]
-#                                       [--sequence N --notes-url URL]
+#                                       [--record DIR] [--sequence N --notes-url URL]
 #
 #   VERSION      must equal the workspace's, the package's and the UI's version (checked)
 #   --images     where openwrt/build-image.sh put the images and reports (default openwrt/out/images)
 #   --out        the release directory (default openwrt/out/release/VERSION)
 #   --offline-store  a second place that holds every file of the lock, a directory
+#   --record     also write the record of the release directory into DIR, which is new or empty:
+#                every file of the release directory except those that SHA256SUMS lists, so no image
+#                and no package. CI keeps this of a build, and nothing else (ENK-BUILD-017)
 #   --sequence   with --notes-url: also write index.json, the next publication's index, with
 #                size, hash, minimum free memory and duration per profile (ENK-RLS-006)
 #
@@ -26,18 +29,26 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 VERSION=${1:?VERSION}; shift
-IMAGES="$ROOT/openwrt/out/images"; OUT=""; SEQUENCE=""; NOTES_URL=""; OFFLINE=""
+IMAGES="$ROOT/openwrt/out/images"; OUT=""; SEQUENCE=""; NOTES_URL=""; OFFLINE=""; RECORD=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --images) IMAGES=$2; shift 2 ;;
     --out) OUT=$2; shift 2 ;;
     --offline-store) OFFLINE=$2; shift 2 ;;
+    --record) RECORD=$2; shift 2 ;;
     --sequence) SEQUENCE=$2; shift 2 ;;
     --notes-url) NOTES_URL=$2; shift 2 ;;
-    *) echo "usage: $0 VERSION [--images DIR] [--out DIR] [--offline-store DIR] [--sequence N --notes-url URL]"; exit 2 ;;
+    *) echo "usage: $0 VERSION [--images DIR] [--out DIR] [--offline-store DIR] [--record DIR] [--sequence N --notes-url URL]"; exit 2 ;;
   esac
 done
 [ -n "$OUT" ] || OUT="$ROOT/openwrt/out/release/$VERSION"
+if [ -n "$RECORD" ]; then
+  # What is in the record is kept where others can fetch it: it is written into no directory that
+  # holds something already, and not into the release directory.
+  [ ! -e "$RECORD" ] || { [ -d "$RECORD" ] && [ -z "$(ls -A "$RECORD")" ]; } \
+    || { echo "--record: not a new or empty directory: $RECORD"; exit 1; }
+  case "$(realpath -m "$RECORD")/" in "$(realpath -m "$OUT")"/*) echo "--record: inside the release directory: $RECORD"; exit 1 ;; esac
+fi
 BASELINE=$(lock_value "['openwrt']['baseline']")
 RELEASE=$(lock_value "['openwrt']['release']")
 
@@ -90,7 +101,13 @@ for apk in "$ROOT"/openwrt/out/enkrnett-"$VERSION"-r*.apk; do
 done
 
 echo "## hashes"
-( cd "$OUT" && sha256sum ./*.bin ./*.apk 2>/dev/null | sed 's#\./##' > SHA256SUMS && sha512sum ./*.bin ./*.apk 2>/dev/null | sed 's#\./##' > SHA512SUMS )
+# Every image the reports name is listed, whatever its name ends in: what the sums list is what a
+# release publishes, and what the record of the build leaves out.
+mapfile -t others < <(python3 -c 'import json,sys
+for r in sys.argv[1:]:
+    for i in json.load(open(r))["images"]:
+        if not i["file"].endswith((".bin", ".apk")): print("./" + i["file"])' $REPORTS)
+( cd "$OUT" && sha256sum ./*.bin ./*.apk "${others[@]}" 2>/dev/null | sed 's#\./##' > SHA256SUMS && sha512sum ./*.bin ./*.apk "${others[@]}" 2>/dev/null | sed 's#\./##' > SHA512SUMS )
 cat "$OUT/SHA256SUMS" | sed 's/^/  /'
 
 echo "## the lock (ENK-BUILD-007)"
@@ -146,6 +163,36 @@ if [ -n "$SEQUENCE" ] && [ -n "$NOTES_URL" ]; then
   done
   "$TOOL" "${ARGS[@]}"
   echo "  index.json written (sequence $SEQUENCE); an upgrade across baselines needs its from_baseline set by hand"
+fi
+
+if [ -n "$RECORD" ]; then
+  echo "## the record of the build (ENK-BUILD-017)"
+  # By hash, not by name or ending: a file that the sums list is left out whatever it is called.
+  python3 - "$OUT" "$RECORD" <<'EOF'
+import hashlib, os, re, shutil, sys
+out, record = sys.argv[1:]
+listed = set()
+for line in open(os.path.join(out, "SHA256SUMS"), "rb").read().split(b"\n"):
+    if not line:
+        continue
+    # sha256sum begins a line with a backslash when it had to escape the name.
+    m = re.match(rb"\\?([0-9a-f]{64}) [ *]", line)
+    if not m:
+        sys.exit("SHA256SUMS has a line that is no hash and name: no record is written")
+    listed.add(m.group(1).decode())
+if not listed:
+    sys.exit("SHA256SUMS lists nothing: no record is written")
+for directory, _, files in os.walk(out):
+    for name in sorted(files):
+        path = os.path.join(directory, name)
+        with open(path, "rb") as f:
+            if hashlib.sha256(f.read()).hexdigest() in listed:
+                continue
+        to = os.path.join(record, os.path.relpath(path, out))
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        shutil.copyfile(path, to)
+EOF
+  ( cd "$RECORD" && find . -type f | sort | sed 's#^\./#  #' )
 fi
 
 echo "## assembled: $OUT"

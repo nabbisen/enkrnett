@@ -83,6 +83,7 @@ the real squashfs figure (without it the script estimates with xz and says so). 
 openwrt/build-image.sh elecom_wrc-1167gst2 --apk openwrt/out/enkrnett-0.2.0-r1.apk --twice   # the images of a profile, built twice and compared
 openwrt/build-image.sh buffalo_wcr-1166ds   --apk openwrt/out/enkrnett-0.2.0-r1.apk --twice
 openwrt/release-assemble.sh 0.2.0 [--sequence N --notes-url URL]   # openwrt/out/release/0.2.0: hashes, lock, report, source.md, index
+openwrt/release-assemble.sh 0.2.0 --record DIR   # also the record, all that CI keeps: no image, no package
 openwrt/lock-packages.sh elecom_wrc-1167gst2 --apk openwrt/out/enkrnett-0.2.0-r1.apk   # only to change the lock: regenerate, review the diff, commit
 openwrt/lock-source.sh openwrt/.cache/store   # after a relock: the source of the new lock, into lock/source.json and the store (releasing.md §1 has the order)
 ```
@@ -121,6 +122,11 @@ The workflow `archives` does, once a week and when started by hand: `openwrt/che
 OpenWrt's `sha256sums` beside each archive of the lock and fails, naming the archive, unless that
 list names the file with the lock's hash. It downloads no archive. A red run of it says that
 OpenWrt's list no longer agrees with the lock, or could not be read; it says nothing about a commit.
+
+Of a build CI keeps the record and no image and no package (ENK-BUILD-017;
+[Releasing](./releasing.md) §2). The two files one job hands to the next, the built UI and the
+daemon with its `.apk`, are kept one day. So a rerun of `images`, `mips` or the browser job alone,
+more than a day after its run, finds nothing to take over: run the whole workflow again.
 
 ## The OpenWrt virtual machine
 

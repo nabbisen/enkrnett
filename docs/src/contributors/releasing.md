@@ -99,15 +99,17 @@ The `ci` workflow, on every push:
 | `ui` | The UI bundle with `npm ci` from the lock, Node 24 | A second `vite build` into another directory, `diff -r` (ENK-BUILD-009) |
 | `mips` | The daemon for `mipsel_24kc` with the pinned nightly and SDK, the budgets (ENK-BUILD-011), the `.apk` | A second build into another target directory, `cmp` (ENK-BUILD-009); a difference fails the job |
 | `images` | Every Tier 1 profile from the lock: `openwrt/build-image.sh PROFILE --apk … --twice` | The two images of each kind byte for byte (ENK-BUILD-010); the result goes into the report, a difference does not fail the job |
-| `images` | `openwrt/release-assemble.sh VERSION`: the release directory | The four version fields; every public file of the lock, read back from the store |
+| `images` | `openwrt/release-assemble.sh VERSION --record DIR`: the release directory, and its record | The four version fields; every public file of the lock, read back from the store |
 
-The artifact `enkrnett-release-unsigned` is the release directory without signatures:
+CI keeps of a build its record and not the build (ENK-BUILD-017): an artifact of a public
+repository can be fetched by anyone with an account at the host, and no image is published but by a
+signed release. So the `images` job uploads `enkrnett-build-record`, every file of the release
+directory except those that `SHA256SUMS` lists. No image and no package is in it:
 
 | File | Content |
 |---|---|
-| `enkrnett-VERSION-BASELINE-PROFILE-sysupgrade.bin`, `…-factory.bin` | The images, named per ENK-RLS-002; the vendor kind from the profile |
 | `enkrnett-VERSION-BASELINE-PROFILE.manifest`, `….build.json` | The package list of each image; sizes, hashes, the comparison result |
-| `SHA256SUMS`, `SHA512SUMS` | Of every image |
+| `SHA256SUMS`, `SHA512SUMS` | Of every image the build reports name, and of the package |
 | `lock/` | `inputs.json`, `packages/*.json`, `source.json`, `image-parts.json`, `further-downloads.json`, `notices.json` and `notices/`, `Cargo.lock`, `ui-package-lock.json`, `patches/`, with their own `SHA256SUMS` |
 | `build-report.md` | The table the release notes copy: image, size, hash, built twice identical or not |
 | `source.md` | Where the source is (ENK-BUILD-012), made from the lock and `source.json` by `openwrt/source_document.py`: the store's release that holds OpenWrt's packages and their source; how exact the revisions are; every package of the released images with its recipe directory and licence; what an image takes out of the Image Builder; the notices of the packages passed on under one; the carried patches and Enkrnett's own source. It is refused for a lock that names no store |
@@ -120,7 +122,8 @@ exercised end to end on every push, on the test vehicle.
 
 Anyone with the repository at the tag can rebuild and compare against CI's hashes. Before
 anything is signed, a maintainer does: the images rebuilt on a second host give the same
-`SHA256SUMS` as CI's, or the release is not signed.
+`SHA256SUMS` as the one in CI's record, or the release is not signed. The images that are signed
+and published are those of this rebuild; CI keeps none.
 
 Nothing is signed either until both checks passed (ENK-BUILD-015). Before it assembles anything,
 `openwrt/release-assemble.sh` reads every public file of the lock back from the input store (where
@@ -134,7 +137,7 @@ openwrt/build-mips.sh --package --twice                    # the daemon and the 
 openwrt/build-image.sh elecom_wrc-1167gst2 --apk openwrt/out/enkrnett-VERSION-r1.apk --twice
 openwrt/build-image.sh buffalo_wcr-1166ds   --apk openwrt/out/enkrnett-VERSION-r1.apk --twice
 openwrt/release-assemble.sh VERSION --offline-store DIR    # DIR: the offline place
-diff openwrt/out/release/VERSION/SHA256SUMS <the published SHA256SUMS>
+diff openwrt/out/release/VERSION/SHA256SUMS <SHA256SUMS of CI's record, or of the published release>
 ```
 
 Compare only builds of the same commit: on 2026-11-27 the workstation and the runner gave the
@@ -148,7 +151,8 @@ OpenWrt's download tree has moved on.
 
 ## 4. On the signing host
 
-With the release directory copied over (a USB stick is fine; the host needs no network):
+With the release directory of the rebuild (§3) copied over (a USB stick is fine; the host needs no
+network):
 
 ```sh
 enkrnett-release verify index.json --key release.pub     # only if an index was signed before: nothing stale

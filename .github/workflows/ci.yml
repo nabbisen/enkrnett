@@ -60,6 +60,7 @@ jobs:
         with:
           name: ui-dist
           path: ui/dist
+          retention-days: 1
 
   browser:
     name: Browser harness (Chromium and WebKit at phone size)
@@ -148,6 +149,7 @@ jobs:
             openwrt/out/enkrnettd
             openwrt/out/sizes.json
             openwrt/out/*.apk
+          retention-days: 1
 
   images:
     name: Images from the lock, built twice and compared; the release directory
@@ -212,12 +214,15 @@ jobs:
       - name: The release directory (ENK-BUILD-012; unsigned, the key is never here)
         run: |
           VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          openwrt/release-assemble.sh "$VERSION"
+          openwrt/release-assemble.sh "$VERSION" --record openwrt/out/record
           cat "openwrt/out/release/$VERSION/build-report.md"
+      # The record, and no image and no package: an artifact can be fetched by anyone with an
+      # account at the host (ENK-BUILD-017).
       - uses: actions/upload-artifact@v4
         with:
-          name: enkrnett-release-unsigned
-          path: openwrt/out/release
+          name: enkrnett-build-record
+          path: openwrt/out/record
+          if-no-files-found: error
 
   tools:
     name: Tests of the build tools, without a network

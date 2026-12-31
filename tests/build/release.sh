@@ -2,8 +2,9 @@
 # openwrt/release-assemble.sh and the check of the store before it (ENK-BUILD-015): nothing is
 # assembled unless the store a build would read gives what it has to (the public files at the lock's
 # address; every file from a store that ENKRNETT_STORE names, and from the offline place), and the
-# build report says which places were asked. No network: a lock of a few small files, and a stand-in for
-# curl where the store is an address.
+# build report says which places were asked. And the record of the release directory, which is all CI
+# keeps of a build (ENK-BUILD-017): no file that SHA256SUMS lists. No network: a lock of a few small
+# files, and a stand-in for curl where the store is an address.
 #
 #   tests/build/release.sh
 set -euo pipefail
@@ -146,6 +147,51 @@ inputs ""
 assemble
 expect "a lock with no store, and none given, stops it" test "$rc" -ne 0 -a ! -e "$OUT"
 expect "and says what is missing" says "the lock names no store"
+
+# ----- the record of the build ------------------------------------------------------------------
+# A second image, of a kind and a name that no ending rule would expect, and a manifest.
+inputs "$STORE_ADDRESS"
+serve public
+ODD='odd \ image (2).itb'
+printf 'an image of another kind\n' > "$R/openwrt/out/images/$ODD"
+printf 'base-files 1\n' > "$R/openwrt/out/images/enkrnett-9.9.9-9.9-p.manifest"
+echo 'a carried patch' > "$R/openwrt/patches/one.patch"
+python3 - "$R/openwrt/out/images/enkrnett-9.9.9-9.9-p.build.json" "$ODD" <<'EOF'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["images"].append({"file": sys.argv[2], "size": 25, "sha256": "0"})
+json.dump(d, open(sys.argv[1], "w"))
+EOF
+RECORD="$T/record"
+record() { rm -rf "$RECORD"; assemble --record "$RECORD"; }
+record
+expect "the record is written beside the release directory" test "$rc" -eq 0 -a -d "$RECORD"
+expect "  an image of any kind and name is listed in SHA256SUMS" test "$(grep -c 'image (2).itb$' "$OUT/SHA256SUMS")" -eq 1
+expect "  with its hash in SHA512SUMS too" test "$(grep -c 'image (2).itb$' "$OUT/SHA512SUMS")" -eq 1
+there() { local f; for f; do [ -s "$RECORD/$f" ] || return 1; done; }
+expect "it holds the sums, the manifest, the reports and the document about the source" \
+  there SHA256SUMS SHA512SUMS enkrnett-9.9.9-9.9-p.manifest enkrnett-9.9.9-9.9-p.build.json build-report.md source.md
+expect "  and lock/ as the release has it" diff -r "$OUT/lock" "$RECORD/lock"
+listed_in_record() {
+  local f h n=0
+  while IFS= read -r -d '' f; do
+    h=$(sha_of "$f")
+    if grep -q "$h" "$OUT/SHA256SUMS"; then n=$((n + 1)); fi
+  done < <(find "$RECORD" -type f -print0)
+  echo "$n"
+}
+expect "  and no file that SHA256SUMS lists" test "$(listed_in_record)" -eq 0
+expect "  no image" test -z "$(find "$RECORD" -name '*.bin' -o -name '*.itb')"
+expect "  and no package" test -z "$(find "$RECORD" -name '*.apk')"
+expect "everything else of the release directory is in it" \
+  test "$(find "$OUT" -type f | wc -l)" -eq $(($(find "$RECORD" -type f | wc -l) + $(wc -l < "$OUT/SHA256SUMS")))
+expect "which lists the two images and the package" test "$(wc -l < "$OUT/SHA256SUMS")" -eq 3
+
+assemble --record "$RECORD"
+expect "a record is not written over another" test "$rc" -ne 0 -a ! -e "$OUT"
+expect "  and says why" says "not a new or empty directory"
+assemble --record "$OUT/record"
+expect "nor into the release directory" test "$rc" -ne 0 -a ! -e "$OUT"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "release: every check passed"; else echo "release: $failures checks FAILED"; exit 1; fi

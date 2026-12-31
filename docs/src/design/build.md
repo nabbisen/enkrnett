@@ -158,8 +158,11 @@ locks, `source.json` and the notices, `Cargo.lock`, the UI lock, the patches) wi
 writes `build-report.md` (the comparison table for the release notes, and which places answered
 for the lock's files) and `source.md` (below);
 with `--sequence N --notes-url URL` also `index.json` for the signing host, with `min_free_kib`
-and `install_seconds` from each profile's `update` block. CI's
-`images` job uploads the directory as `enkrnett-release-unsigned`; the signatures are the
+and `install_seconds` from each profile's `update` block. With
+`--record DIR` it also writes the record of the release directory: every file of it except those that
+`SHA256SUMS` lists, so no image and no package, whatever a file is called (ENK-BUILD-017). CI's
+`images` job uploads the record as `enkrnett-build-record` and nothing else of the build; a release is
+signed from a rebuild on a second host whose hashes equal the record's, and the signatures are the
 signing host's (ENK-RLS-007).
 
 ### The input store (`openwrt/store.sh`; RFC 018 §1.9)
@@ -275,8 +278,8 @@ is not made while a package that states no licence lacks its notice, or a notice
 
 ### The CI job `images`
 
-Needs the `mips` job's package; builds the two Tier 1 profiles with `--twice`; assembles and uploads
-the release directory. The x86-64 profile is built from the lock by the `vm` workflow instead,
+Needs the `mips` job's package; builds the two Tier 1 profiles with `--twice`; assembles the release
+directory and uploads its record. The x86-64 profile is built from the lock by the `vm` workflow instead,
 as the successor images of `tests/vm/update-install.sh`, and so is installed and booted on every
 push.
 
