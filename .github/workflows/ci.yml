@@ -112,6 +112,7 @@ jobs:
           name: ui-dist
           path: ui/dist
       - name: Fetch the build archives of this job from OpenWrt, each by its hash
+        timeout-minutes: 30
         run: openwrt/fetch-archives.sh sdk ramips/mt7621
       - name: Block OpenWrt's download host (no package is read from it)
         run: printf '127.0.0.1 downloads.openwrt.org\n::1 downloads.openwrt.org\n' | sudo tee -a /etc/hosts
@@ -142,6 +143,7 @@ jobs:
           name: enkrnett-mipsel_24kc
           path: openwrt/out
       - name: Fetch the build archives of this job from OpenWrt, each by its hash
+        timeout-minutes: 30
         run: openwrt/fetch-archives.sh image_builder ramips/mt7621 ramips/mt76x8
       - name: Block OpenWrt's download host (no package is read from it)
         run: printf '127.0.0.1 downloads.openwrt.org\n::1 downloads.openwrt.org\n' | sudo tee -a /etc/hosts

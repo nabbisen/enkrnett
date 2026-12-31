@@ -97,10 +97,15 @@ Image Builder or SDK comes from OpenWrt, at the URL in the lock. `ENKRNETT_STORE
 `https://` address, takes the place of both: it has to be a whole store, with the Image Builders and
 SDKs, which the project's public store does not hold. A file that is missing or has other bytes stops
 the build and is named. What was fetched stays in `openwrt/.cache/store/<hash>` and is used again
-only while its bytes have that hash; an archive is unpacked under a directory named by its hash
+only while its bytes have that hash; a transfer that breaks off is continued from the byte it
+reached, with a line for each continuation; an archive is unpacked under a directory named by its hash
 (`openwrt/.cache/ib/`, `sdk/`). `ENKRNETT_CACHE_DIR` moves the whole cache. To build with no
 network, fill a directory with `openwrt/store.sh add DIR FILE...`, check it with
 `openwrt/store.sh check --whole DIR`, and name it in `ENKRNETT_STORE`.
+
+CI keeps no copy of these files between runs, so every run reads the build archives from OpenWrt,
+and each step that does has a time limit. A job that failed at such a step has not judged the
+commit: it is run again (`gh run rerun --failed`) when the host answers.
 
 ## The OpenWrt virtual machine
 

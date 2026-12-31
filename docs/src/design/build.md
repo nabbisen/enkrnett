@@ -180,8 +180,10 @@ Image Builder) and the scripts of `tests/vm`):
 | `ENKRNETT_STORE` names a directory or an address | That store | That store, which has to be a whole one |
 
 There is no second place: a file its place does not return stops the build, which names the hash,
-the file and the place. A transfer that fails is tried three times in all; an answer that there is
-no such file, and bytes with a wrong hash, are not asked for again. The build's report says which
+the file and the place. A transfer that breaks off is continued from the byte it reached, and ends
+after three attempts in a row that did not get further; a host that does not continue it is asked
+for the whole file again. An answer that there is no such file, and bytes with a wrong hash, are not
+asked for again. The build's report says which
 of the two ways it ran.
 
 `publish STORE-DIR REPOSITORY TAG` puts the public files into a release of a GitHub repository:

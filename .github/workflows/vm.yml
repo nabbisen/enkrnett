@@ -49,9 +49,13 @@ jobs:
         run: npm ci && npm run build
       - name: Build the static x86-64 daemon
         run: RUSTFLAGS="-C target-feature=+crt-static" cargo build --release -p enkrnettd --target x86_64-unknown-linux-musl
+      # The image step and the fetch step read from OpenWrt. Each has its own limit, and the two leave
+      # the chain its time inside the job's.
       - name: Build the test VM image
+        timeout-minutes: 20
         run: tests/vm/image.sh "$RUNNER_TEMP/vm"
       - name: Fetch the build archives of the chain from OpenWrt, each by its hash
+        timeout-minutes: 30
         run: |
           openwrt/fetch-archives.sh image_builder x86/64
           openwrt/fetch-archives.sh sdk x86/64

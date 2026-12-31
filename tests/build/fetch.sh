@@ -80,34 +80,60 @@ ENKRNETT_STORE="$T/empty" lib store_file "$ONE" one.apk
 expect "and is never used" test "$rc" -ne 0
 
 # ----- an address ------------------------------------------------------------------------------
-# curl copies from $T/store; $T/fail holds how many transfers fail first.
+# curl copies from $T/served. Each transfer takes the first line of $T/how, and serves when there
+# is none:
+#   serve     what was asked for: the whole file, or with -r N- the part from byte N
+#   cut       the same, broken off after half of it
+#   503       an answer that is no file
+#   gone      404
+#   whole     the whole file, whatever was asked (cutwhole: broken off after half)
+#   416       the range cannot be given
+#   other     a part that begins somewhere else than asked
+#   short     a part that ends before the file does, as a transfer that ended well
 cat > "$T/bin/curl" <<EOF
 #!/bin/bash
-url=\${@: -1}; out=""; headers=""
+url=\${@: -1}; out=""; headers=""; from=0
 while [ \$# -gt 0 ]; do
   [ "\$1" != -o ] || out=\$2
   [ "\$1" != -D ] || headers=\$2
+  if [ "\$1" = -r ]; then from=\${2%-}; fi
   shift
 done
 echo "\$url" >> "$T/asked"
-left=\$(cat "$T/fail" 2>/dev/null || echo 0)
-if [ "\$left" -gt 0 ]; then echo \$((left - 1)) > "$T/fail"; printf 'HTTP/2 503\\r\\n' > "\$headers"; exit 22; fi
-[ -f "$T/served/\${url##*/}" ] || { printf 'HTTP/2 302\\r\\nHTTP/2 404\\r\\n' > "\$headers"; exit 22; }
-cp "$T/served/\${url##*/}" "\$out"
+echo "\$from" >> "$T/from"
+how=\$(head -1 "$T/how" 2>/dev/null); sed -i 1d "$T/how"
+say() { printf 'HTTP/2 %s\\r\\n' "\$1" > "\$headers"; [ -z "\${2:-}" ] || printf 'content-range: bytes %s\\r\\n' "\$2" >> "\$headers"; }
+file="$T/served/\${url##*/}"
+if [ ! -f "\$file" ] || [ "\$how" = gone ]; then printf 'HTTP/2 302\\r\\nHTTP/2 404\\r\\n' > "\$headers"; exit 22; fi
+size=\$(stat -c %s "\$file")
+case "\$how" in
+  503) say 503; exit 22 ;;
+  416) say 416 "*/\$size"; exit 22 ;;
+  whole | cutwhole) from=0 ;;
+  other) say 206 "0-\$((size - 1))/\$size"; cp "\$file" "\$out"; exit 0 ;;
+esac
+if [ "\$from" -gt 0 ]; then say 206 "\$from-\$((size - 1))/\$size"; else say 200; fi
+case "\$how" in
+  cut | cutwhole) tail -c +\$((from + 1)) "\$file" | head -c \$(((size - from) / 2)) > "\$out"; exit 18 ;;
+  short) say 206 "\$from-\$((from + 9))/\$size"; tail -c +\$((from + 1)) "\$file" | head -c 10 > "\$out" ;;
+  *) tail -c +\$((from + 1)) "\$file" > "\$out" ;;
+esac
 EOF
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/sleep"
 chmod +x "$T/bin/curl" "$T/bin/sleep"
-address() { : > "$T/asked"; empty_cache; rm -rf "$T/served"; mkdir -p "$T/served"; cp "$T/store"/* "$T/served/"; echo "${1:-0}" > "$T/fail"; }
+address() { : > "$T/asked"; : > "$T/from"; empty_cache; rm -rf "$T/served"; mkdir -p "$T/served"; cp "$T/store"/* "$T/served/"; answers "$@"; }
+answers() { : > "$T/how"; [ $# -eq 0 ] || printf '%s\n' "$@" > "$T/how"; }
 net() { PATH="$T/bin:$PATH" ENKRNETT_STORE="https://store.invalid/r/" lib "$@"; }
 asked() { wc -l < "$T/asked"; }
+from() { paste -sd' ' "$T/from"; }
 
 address
 net store_file "$ONE" one.apk
 expect "a file is asked of an address by its hash" test "$rc" -eq 0 -a "$(cat "$T/asked")" = "https://store.invalid/r/$ONE"
-address 2
+address 503 503
 net store_file "$ONE" one.apk
 expect "a transfer that fails is tried again" test "$rc" -eq 0 -a "$(asked)" -eq 3
-address 9
+address 503 503 503 503
 net store_file "$ONE" one.apk
 expect "a transfer that keeps failing fails the build" test "$rc" -ne 0 -a "$(asked)" -eq 3
 expect "and names the file" says "one.apk ($ONE)"
@@ -119,6 +145,43 @@ net store_file "$ONE" one.apk
 expect "a file the address has not is not asked for again" test "$rc" -ne 0 -a "$(asked)" -eq 1
 expect "and is named as not there" says "one.apk ($ONE) is not in https://store.invalid/r"
 expect "nothing is left of the attempt" test -z "$(ls -A "$T/cache/store" 2>/dev/null)"
+
+# ----- a transfer that breaks off --------------------------------------------------------------
+head -c 4096 /dev/urandom > "$T/big.apk"; BIG=$(sha_of "$T/big.apk"); cp "$T/big.apk" "$T/store/$BIG"
+big="$ENKRNETT_CACHE_DIR/store/$BIG"
+continued() { address "$@"; net store_file "$BIG" big.apk; }
+whole() { [ "$rc" -eq 0 ] && cmp -s "$big" "$T/big.apk" && [ "$(ls -A "$ENKRNETT_CACHE_DIR/store")" = "$BIG" ]; }
+
+continued cut
+expect "a transfer broken off after half is continued" whole
+expect "  and the first half is not asked for again" test "$(from)" = "0 2048"
+expect "  with a line that names the file and what it has" says "big.apk: 2048 bytes so far, continuing"
+continued cut cut cut cut cut
+expect "an attempt that got further does not count" whole
+expect "  however many there are" test "$(from)" = "0 2048 3072 3584 3840 3968"
+continued cut whole
+expect "a host that ignores the range still gives the right file" whole
+continued cut 416
+expect "one that cannot give the range is asked from the first byte" whole
+expect "  and then from nowhere else" test "$(from)" = "0 2048 0"
+continued cut other
+expect "a part that does not continue the file is not added to it" whole
+expect "  and the file is begun again" test "$(from)" = "0 2048 0"
+continued cut short
+expect "a part that ends before the file does is continued" whole
+expect "  from its end" test "$(from)" = "0 2048 2058"
+continued cut 503 503 503 503
+expect "three attempts in a row without a byte end the call" test "$rc" -ne 0 -a "$(asked)" -eq 4
+expect "  which names the file and the place" says "big.apk ($BIG): https://store.invalid/r does not give it"
+expect "  and leaves nothing" test -z "$(ls -A "$ENKRNETT_CACHE_DIR/store")"
+continued cut 503 503 cut 503 503
+expect "a byte in between begins the count again" whole
+continued cutwhole cutwhole cutwhole cutwhole cutwhole cutwhole
+expect "a host that begins again and breaks off at the same place ends the call" test "$rc" -ne 0 -a "$(asked)" -eq 4
+continued cut gone
+expect "a continued transfer told that there is no such file ends at once" test "$rc" -ne 0 -a "$(asked)" -eq 2
+expect "  and says it is not there" says "big.apk ($BIG) is not in https://store.invalid/r"
+rm "$T/store/$BIG"
 
 # ----- the two places --------------------------------------------------------------------------
 # The lock's store has the package, OpenWrt has the build archive, and neither has the other.
@@ -138,7 +201,7 @@ get archive_file t/a sdk
 expect "a build archive OpenWrt does not give is asked of no other place" test "$rc" -ne 0 -a "$(grep -cvFx -- "$SDK_URL" "$T/asked")" -eq 0
 expect "and is named with its place" says "sdk.tar.zst ($SDK) is not at $SDK_URL"
 expect "with nothing said of a store" test "${out/ENKRNETT_STORE/}" = "$out"
-places; echo 9 > "$T/fail"
+places; answers 503 503 503 503
 get archive_file t/a sdk
 expect "a build archive that is not answered stops the build the same way" test "$rc" -ne 0 -a "$(asked)" -eq 3
 expect "and says so" says "sdk.tar.zst ($SDK): $SDK_URL does not give it"

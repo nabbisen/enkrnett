@@ -23,8 +23,9 @@ ROOT=${ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 LOCK="$ROOT/openwrt/lock/inputs.json"
 CACHE="${ENKRNETT_CACHE_DIR:-$ROOT/openwrt/.cache}"
 
-# A transfer that fails is tried this often in all. Bytes with a wrong hash are never fetched
-# again: that is an answer, and a wrong one.
+# A transfer that fails is tried this often in all; a transfer into a file, this often in a row
+# without getting further (fetch_url). Bytes with a wrong hash are never fetched again: that is an
+# answer, and a wrong one.
 FETCH_ATTEMPTS=3
 # How anything is fetched from an address: https only, redirects too; a transfer that stands still is
 # a failed one, not one to wait for.
@@ -46,6 +47,61 @@ says_absent() {
   # A header line ends with a carriage return.
   status=$(awk '{ sub(/\r$/, "") } /^HTTP\// { s = $2 } END { print s }' "$1" 2>/dev/null)
   [ "$status" = 404 ] || [ "$status" = 410 ]
+}
+
+# answered HEADERS -> STATUS [FIRST TOTAL]: the last answer in the file of headers, and for a part
+# of a file the byte it begins with and the file's size.
+answered() {
+  awk '{ sub(/\r$/, "") } /^HTTP\// { s = $2; r = "" }
+    tolower($1) == "content-range:" && $2 == "bytes" { r = $3 }
+    END { split(r, p, /[-\/]/); print s, p[1], p[3] }' "$1" 2>/dev/null
+}
+
+# fetch_url URL FILE NAME: the bytes at the address into FILE, which is begun empty. A transfer that
+# breaks off is continued from the byte it reached. Only the part that continues the file is added
+# to it: when the host sends the whole file instead, or another part, or says that it cannot give
+# the range, the file is begun again. The call gives up after FETCH_ATTEMPTS attempts in a row that
+# did not get further than the call had got before; so a host that begins again each time and
+# breaks off at the same place ends it too. Returns 3 when the address says that there is no such
+# file, 1 when it gives up.
+fetch_url() {
+  local url=$1 file=$2 name=$3 have=0 best=0 idle=0 rc status first total range result=1
+  : > "$file" || return 1
+  while :; do
+    rm -f "$file.headers" "$file.piece"
+    range=()
+    if [ "$have" -gt 0 ]; then
+      echo "fetch: $name: $have bytes so far, continuing" >&2
+      range=(-r "$have-")
+    fi
+    rc=0
+    "${CURL[@]}" "${range[@]}" -D "$file.headers" -o "$file.piece" "$url" || rc=$?
+    status='' first='' total=''
+    read -r status first total < <(answered "$file.headers") || true
+    # A transfer that ended well and left no file is one of no bytes.
+    if [ "$rc" -eq 0 ] && [ ! -e "$file.piece" ]; then : > "$file.piece"; fi
+    case "$status" in
+      200) if [ -e "$file.piece" ]; then mv -f "$file.piece" "$file" || break; fi ;;
+      206)
+        if [ "$have" -gt 0 ] && [ "$first" = "$have" ]; then
+          if [ -e "$file.piece" ]; then cat "$file.piece" >> "$file" || break; fi
+        else
+          : > "$file"; rc=1
+        fi ;;
+      416) : > "$file" ;;
+    esac
+    if says_absent "$file.headers"; then result=3; break; fi
+    have=$(stat -c %s "$file") || break
+    if [ "$rc" -eq 0 ]; then
+      if [ "$status" = 200 ]; then result=0; break; fi
+      if [ "$status" = 206 ] && { [ "$total" = "$have" ] || [ "$total" = '*' ]; }; then result=0; break; fi
+    fi
+    if [ "$have" -gt "$best" ]; then best=$have idle=0; else idle=$((idle + 1)); fi
+    [ "$idle" -lt "$FETCH_ATTEMPTS" ] || break
+    [ "$idle" -eq 0 ] || sleep $((idle * 2))
+  done
+  rm -f "$file.headers" "$file.piece"
+  return "$result"
 }
 
 # store_place -> the store a build reads
@@ -87,7 +143,7 @@ store_lacks() {
 # table above gives. NAME is for the messages. URL is where OpenWrt has a build archive; a package
 # is asked for without one.
 store_file() {
-  local sha=$1 name=$2 url=${3:-} dest="$CACHE/store/$1" place from part attempt
+  local sha=$1 name=$2 url=${3:-} dest="$CACHE/store/$1" place from part rc
   if has_sha "$dest" "$sha"; then echo "$dest"; return 0; fi
   if [ -n "$url" ] && [ -z "${ENKRNETT_STORE:-}" ]; then
     case "$url" in
@@ -101,17 +157,13 @@ store_file() {
   mkdir -p "$CACHE/store" && part=$(mktemp "$CACHE/store/.part.XXXXXX") || return 1
   case "$from" in
     https://*)
-      for ((attempt = 1; ; attempt++)); do
-        "${CURL[@]}" -D "$part.headers" -o "$part" "$from" && break
-        if says_absent "$part.headers"; then
-          rm -f "$part" "$part.headers"; store_lacks "$name" "$sha" "$place" "$url"; return 1
-        fi
-        if [ "$attempt" -ge "$FETCH_ATTEMPTS" ]; then
-          rm -f "$part" "$part.headers"; echo "store: $name ($sha): $place does not give it" >&2; return 1
-        fi
-        sleep $((attempt * 2))
-      done
-      rm -f "$part.headers" ;;
+      rc=0; fetch_url "$from" "$part" "$name" || rc=$?
+      if [ "$rc" -ne 0 ]; then
+        rm -f "$part"
+        if [ "$rc" -eq 3 ]; then store_lacks "$name" "$sha" "$place" "$url"
+        else echo "store: $name ($sha): $place does not give it" >&2; fi
+        return 1
+      fi ;;
     *)
       if ! cp "$from" "$part" 2>/dev/null; then
         rm -f "$part"; store_lacks "$name" "$sha" "$place" "$url"; return 1
