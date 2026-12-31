@@ -78,12 +78,25 @@ export TEST_MANIFEST="$T/manifest"
 
 cat > "$T/bin/curl" <<EOF
 #!/bin/bash
-url=\${@: -1}; out=""
-while [ \$# -gt 0 ]; do [ "\$1" != -o ] || out=\$2; shift; done
+url=\${@: -1}; out=""; headers=""; from=0
+while [ \$# -gt 0 ]; do
+  [ "\$1" != -o ] || out=\$2
+  [ "\$1" != -D ] || headers=\$2
+  if [ "\$1" = -r ]; then from=\${2%-}; fi
+  shift
+done
 echo "\$url" >> "$T/asked"
+echo "\$from \${url##*/}" >> "$T/from"
 name=\${url#$UP/}
-[ "\$name" != "\$url" ] && [ -f "$T/served/\$name" ] || { echo "stand-in: 404 \$url" >&2; exit 22; }
-cp "$T/served/\$name" "\$out"
+[ "\$name" != "\$url" ] && [ -f "$T/served/\$name" ] || { printf 'HTTP/2 404\\r\\n' > "\$headers"; echo "stand-in: 404 \$url" >&2; exit 22; }
+file="$T/served/\$name"; size=\$(stat -c %s "\$file")
+if [ "\$from" -gt 0 ]; then printf 'HTTP/2 206\\r\\ncontent-range: bytes %s-%s/%s\\r\\n' "\$from" \$((size - 1)) "\$size" > "\$headers"
+else printf 'HTTP/2 200\\r\\n' > "\$headers"; fi
+# $T/cut names a file whose next transfer breaks off after half.
+if [ "\${url##*/}" = "\$(cat "$T/cut" 2>/dev/null)" ]; then
+  rm "$T/cut"; tail -c +\$((from + 1)) "\$file" | head -c \$(((size - from) / 2)) > "\$out"; exit 18
+fi
+tail -c +\$((from + 1)) "\$file" > "\$out"
 EOF
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/sleep"
 chmod +x "$T/bin/curl" "$T/bin/sleep"
@@ -131,6 +144,11 @@ expect "a file the feed changed under the same name is fetched again" \
   test "$rc" -eq 0 -a "$(q 'p["one"]["sha256"]')" = "$(sha_of "$FEED/one-1.0-r1.apk")"
 expect "every package is asked of the feed in every run" test "$(grep -c '\.apk$' "$T/asked")" -eq 3
 feeds
+echo one-1.0-r1.apk > "$T/cut"; : > "$T/from"
+relock
+expect "a transfer of the relock that breaks off is continued" \
+  test "$rc" -eq 0 -a "$(q 'p["one"]["sha256"]')" = "$(sha_of "$FEED/one-1.0-r1.apk")" -a "$(grep -c '^0 one-1\.0-r1\.apk$' "$T/from")" -eq 1 -a "$(grep -c '^[1-9][0-9]* one-1\.0-r1\.apk$' "$T/from")" -eq 1
+expect "with a line that says so" says "fetch: one-1.0-r1.apk: "
 
 # ----- where it stops, writing no lock ----------------------------------------------------------
 unchanged() { cmp -s "$LOCKFILE" "$T/first.json"; }

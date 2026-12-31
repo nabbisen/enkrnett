@@ -54,15 +54,8 @@ OUT="$ROOT/openwrt/lock/packages/$PROFILE.json"
 READ_ON=$(date -u +%F)
 
 stop() { echo "relock: $1" >&2; exit 1; }
-# fetch URL FILE: tried as often as a transfer from the store.
-fetch() {
-  local attempt
-  for ((attempt = 1; ; attempt++)); do
-    "${CURL[@]}" -o "$2" "$1" && return 0
-    [ "$attempt" -lt "$FETCH_ATTEMPTS" ] || stop "cannot fetch $1"
-    sleep $((attempt * 2))
-  done
-}
+# fetch URL FILE: as a transfer from the store, continued when it breaks off (fetch_url).
+fetch() { fetch_url "$1" "$2" "${1##*/}" || stop "cannot fetch $1"; }
 
 IB=$(image_builder "$TARGET")
 echo "Image Builder: $(basename "$IB")"
