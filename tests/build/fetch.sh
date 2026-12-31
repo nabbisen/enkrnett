@@ -2,8 +2,8 @@
 # How a build gets its files (openwrt/lib.sh; RFC 018 §1.9): each by SHA-256 from one place, a
 # package from the input store and a build archive from OpenWrt, or both from the store that
 # ENKRNETT_STORE names (ENK-BUILD-007, 008), with a cache that counts only when the hash matches and
-# archives unpacked under their own hash; and openwrt/fetch-archives.sh. No network: every address
-# is answered by a stand-in for curl.
+# archives unpacked under their own hash; and openwrt/fetch-archives.sh, with the copies CI keeps of
+# the build archives. No network: every address is answered by a stand-in for curl.
 #
 #   tests/build/fetch.sh
 set -euo pipefail
@@ -243,6 +243,24 @@ command_ packages t/a
 expect "and takes no other kind" test "$rc" -eq 2
 command_ image_builder t/a
 expect "an archive the lock does not name fails" test "$rc" -ne 0
+
+# CI keeps each archive between runs under its hash, which it asks for.
+places
+command_ --hashes sdk t/a
+expect "--hashes prints the lock's hash and nothing else" test "$rc" -eq 0 -a "$out" = "$SDK"
+expect "  and fetches nothing" test "$(asked)" -eq 0 -a ! -e "$ENKRNETT_CACHE_DIR"
+command_ --hashes image_builder t/a
+expect "  and fails for an archive the lock does not name" test "$rc" -ne 0
+command_ --hashes sdk
+expect "  and wants a target" test "$rc" -eq 2
+# What CI puts back is a file at store/<hash>, whatever its bytes have become.
+places; mkdir -p "$ENKRNETT_CACHE_DIR/store"; cp "$T/sdk.tar.zst" "$ENKRNETT_CACHE_DIR/store/$SDK"
+command_ sdk t/a
+expect "a copy that was put back with the hash is used, and OpenWrt is not asked" test "$rc" -eq 0 -a "$(asked)" -eq 0
+echo damaged >> "$ENKRNETT_CACHE_DIR/store/$SDK"
+command_ sdk t/a
+expect "a copy that was put back with other bytes is fetched again from OpenWrt" test "$rc" -eq 0 -a "$(cat "$T/asked")" = "$SDK_URL"
+expect "  and has the hash then" test "$(sha_of "$ENKRNETT_CACHE_DIR/store/$SDK")" = "$SDK"
 
 # ----- archives --------------------------------------------------------------------------------
 empty_cache; lock "$T/store"

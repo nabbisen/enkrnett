@@ -104,9 +104,17 @@ reached, with a line for each continuation; an archive is unpacked under a direc
 network, fill a directory with `openwrt/store.sh add DIR FILE...`, check it with
 `openwrt/store.sh check --whole DIR`, and name it in `ENKRNETT_STORE`.
 
-CI keeps no copy of these files between runs, so every run reads the build archives from OpenWrt,
-and each step that does has a time limit. A job that failed at such a step has not judged the
-commit: it is run again (`gh run rerun --failed`) when the host answers.
+### What CI keeps between runs
+
+CI keeps the five build archives of the lock, each Image Builder and SDK, under its SHA-256, and no
+package and nothing unpacked: every run reads its packages from the input store. A job takes its
+archives from CI's cache, fetches from OpenWrt only what that does not hold, and saves it directly
+after the fetch, so that an archive that arrived is not lost when something later fails. A copy is
+used only while its bytes have the hash. So a run reads OpenWrt's download host seldom: the first run
+after a lock names a new archive, and after CI's host dropped its copy (a pull request's run also
+saves copies of its own, which the trunk does not see). The fetching step has a long limit; a job
+that failed there has not judged the commit and is run again (`gh run rerun --failed`) when the host
+answers. The test VM's image (`tests/vm/image.sh`) still reads OpenWrt's feeds of the day.
 
 ## The OpenWrt virtual machine
 

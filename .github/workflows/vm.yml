@@ -22,7 +22,7 @@ jobs:
   vm:
     name: "OpenWrt VM: chapters 2, 6, 7 and the contract on the real platform"
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 135
     steps:
       - uses: actions/checkout@v4
       - name: Tools
@@ -49,16 +49,48 @@ jobs:
         run: npm ci && npm run build
       - name: Build the static x86-64 daemon
         run: RUSTFLAGS="-C target-feature=+crt-static" cargo build --release -p enkrnettd --target x86_64-unknown-linux-musl
-      # The image step and the fetch step read from OpenWrt. Each has its own limit, and the two leave
-      # the chain its time inside the job's.
-      - name: Build the test VM image
-        timeout-minutes: 20
-        run: tests/vm/image.sh "$RUNNER_TEMP/vm"
+      - name: The hashes of this job's build archives, from the lock
+        id: lock
+        run: |
+          ib_x86=$(openwrt/fetch-archives.sh --hashes image_builder x86/64)
+          sdk_x86=$(openwrt/fetch-archives.sh --hashes sdk x86/64)
+          echo "ib_x86=$ib_x86" >> "$GITHUB_OUTPUT"
+          echo "sdk_x86=$sdk_x86" >> "$GITHUB_OUTPUT"
+      - name: The Image Builder of x86/64, if CI holds a copy
+        id: ib_x86
+        uses: actions/cache/restore@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.ib_x86 }}
+          key: openwrt-archive-${{ steps.lock.outputs.ib_x86 }}
+      - name: The SDK of x86/64, if CI holds a copy
+        id: sdk_x86
+        uses: actions/cache/restore@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.sdk_x86 }}
+          key: openwrt-archive-${{ steps.lock.outputs.sdk_x86 }}
+      # Seldom: only an archive CI holds no copy of is read from OpenWrt. Then a slow day should be a
+      # slow run, not a red one; the job's limit allows for it.
       - name: Fetch the build archives of the chain from OpenWrt, each by its hash
-        timeout-minutes: 30
+        timeout-minutes: 90
         run: |
           openwrt/fetch-archives.sh image_builder x86/64
           openwrt/fetch-archives.sh sdk x86/64
+      - name: Keep the Image Builder of x86/64
+        if: ${{ !cancelled() && steps.ib_x86.outcome == 'success' && steps.ib_x86.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.ib_x86 }}
+          key: openwrt-archive-${{ steps.lock.outputs.ib_x86 }}
+      - name: Keep the SDK of x86/64
+        if: ${{ !cancelled() && steps.sdk_x86.outcome == 'success' && steps.sdk_x86.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.sdk_x86 }}
+          key: openwrt-archive-${{ steps.lock.outputs.sdk_x86 }}
+      # This step reads OpenWrt's feeds of the day, so it stands before the block.
+      - name: Build the test VM image
+        timeout-minutes: 20
+        run: tests/vm/image.sh "$RUNNER_TEMP/vm"
       - name: Block OpenWrt's download host (no package is read from it)
         run: printf '127.0.0.1 downloads.openwrt.org\n::1 downloads.openwrt.org\n' | sudo tee -a /etc/hosts
       - name: The block is in force

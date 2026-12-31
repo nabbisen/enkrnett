@@ -111,9 +111,28 @@ jobs:
         with:
           name: ui-dist
           path: ui/dist
+      - name: The hashes of this job's build archives, from the lock
+        id: lock
+        run: |
+          sdk_mt7621=$(openwrt/fetch-archives.sh --hashes sdk ramips/mt7621)
+          echo "sdk_mt7621=$sdk_mt7621" >> "$GITHUB_OUTPUT"
+      - name: The SDK of ramips/mt7621, if CI holds a copy
+        id: sdk_mt7621
+        uses: actions/cache/restore@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.sdk_mt7621 }}
+          key: openwrt-archive-${{ steps.lock.outputs.sdk_mt7621 }}
+      # Seldom: only an archive CI holds no copy of is read from OpenWrt. Then a slow day should be a
+      # slow run, not a red one.
       - name: Fetch the build archives of this job from OpenWrt, each by its hash
-        timeout-minutes: 30
+        timeout-minutes: 90
         run: openwrt/fetch-archives.sh sdk ramips/mt7621
+      - name: Keep the SDK of ramips/mt7621
+        if: ${{ !cancelled() && steps.sdk_mt7621.outcome == 'success' && steps.sdk_mt7621.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.sdk_mt7621 }}
+          key: openwrt-archive-${{ steps.lock.outputs.sdk_mt7621 }}
       - name: Block OpenWrt's download host (no package is read from it)
         run: printf '127.0.0.1 downloads.openwrt.org\n::1 downloads.openwrt.org\n' | sudo tee -a /etc/hosts
       - name: The block is in force
@@ -142,9 +161,42 @@ jobs:
         with:
           name: enkrnett-mipsel_24kc
           path: openwrt/out
+      - name: The hashes of this job's build archives, from the lock
+        id: lock
+        run: |
+          ib_mt7621=$(openwrt/fetch-archives.sh --hashes image_builder ramips/mt7621)
+          ib_mt76x8=$(openwrt/fetch-archives.sh --hashes image_builder ramips/mt76x8)
+          echo "ib_mt7621=$ib_mt7621" >> "$GITHUB_OUTPUT"
+          echo "ib_mt76x8=$ib_mt76x8" >> "$GITHUB_OUTPUT"
+      - name: The Image Builder of ramips/mt7621, if CI holds a copy
+        id: ib_mt7621
+        uses: actions/cache/restore@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.ib_mt7621 }}
+          key: openwrt-archive-${{ steps.lock.outputs.ib_mt7621 }}
+      - name: The Image Builder of ramips/mt76x8, if CI holds a copy
+        id: ib_mt76x8
+        uses: actions/cache/restore@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.ib_mt76x8 }}
+          key: openwrt-archive-${{ steps.lock.outputs.ib_mt76x8 }}
+      # Seldom: only an archive CI holds no copy of is read from OpenWrt. Then a slow day should be a
+      # slow run, not a red one.
       - name: Fetch the build archives of this job from OpenWrt, each by its hash
-        timeout-minutes: 30
+        timeout-minutes: 90
         run: openwrt/fetch-archives.sh image_builder ramips/mt7621 ramips/mt76x8
+      - name: Keep the Image Builder of ramips/mt7621
+        if: ${{ !cancelled() && steps.ib_mt7621.outcome == 'success' && steps.ib_mt7621.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.ib_mt7621 }}
+          key: openwrt-archive-${{ steps.lock.outputs.ib_mt7621 }}
+      - name: Keep the Image Builder of ramips/mt76x8
+        if: ${{ !cancelled() && steps.ib_mt76x8.outcome == 'success' && steps.ib_mt76x8.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: openwrt/.cache/store/${{ steps.lock.outputs.ib_mt76x8 }}
+          key: openwrt-archive-${{ steps.lock.outputs.ib_mt76x8 }}
       - name: Block OpenWrt's download host (no package is read from it)
         run: printf '127.0.0.1 downloads.openwrt.org\n::1 downloads.openwrt.org\n' | sudo tee -a /etc/hosts
       - name: The block is in force

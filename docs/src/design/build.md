@@ -93,8 +93,8 @@ that breaks a rule fails `cargo test`.
 
 ## 6. Running it in CI
 
-The `mips` job installs `squashfs-tools`, the pinned nightly with `rust-src`, caches the SDK by
-the lock's hash, downloads the UI built by the `ui` job, runs `openwrt/build-mips.sh --package`,
+The `mips` job installs `squashfs-tools`, the pinned nightly with `rust-src`, takes the SDK from
+CI's cache under the lock's hash or from OpenWrt (§7), downloads the UI built by the `ui` job, runs `openwrt/build-mips.sh --package`,
 and uploads the daemon, `sizes.json`, and the `.apk`. A budget overrun fails the job
 (ENK-BUILD-011).
 
@@ -280,11 +280,14 @@ the release directory. The x86-64 profile is built from the lock by the `vm` wor
 as the successor images of `tests/vm/update-install.sh`, and so is installed and booted on every
 push.
 
-No job keeps a cache of OpenWrt's files: every run reads what it needs, and unpacks it. In the
-jobs `mips` and `images`, a first step brings the build archives of the job from OpenWrt into the
-cache (`openwrt/fetch-archives.sh`); from the next step on OpenWrt's download host is blocked, and a
-step after the block fails the job when that host still answers. So every package is read with the
-host out of reach, from the input store. `vm` does the same from the step after the test VM's image
-is built; that image (`tests/vm/image.sh`) is the one build that still reads OpenWrt's feed of the
-day.
+CI keeps the build archives between runs, each under its SHA-256, and nothing else of OpenWrt: no
+package and nothing unpacked (ENK-BUILD-008). In the jobs `mips`, `images` and `vm`,
+`openwrt/fetch-archives.sh --hashes` gives the hashes from the lock; each archive is put back from
+CI's cache at `openwrt/.cache/store/<hash>` under the key `openwrt-archive-<hash>`, exactly or not at
+all; `openwrt/fetch-archives.sh` then fetches from OpenWrt what is missing or has other bytes; and
+what was not put back is saved at once. From then on, in `mips` and `images` from the next step, in
+`vm` from the step after the test VM's image is built, OpenWrt's download host is blocked, and a step
+after the block fails the job when that host still answers. So every package is read with the host
+out of reach, from the input store. The test VM's image (`tests/vm/image.sh`) is the one build that
+still reads OpenWrt's feed of the day.
 
