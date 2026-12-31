@@ -24,7 +24,7 @@ and drive it over TCP; they take about two seconds.
 
 The build's own tools have tests of their own, one script each under `tests/build/`
 (`tests/build/store.sh`, `fetch.sh`, `publish.sh`, `record.sh`, `source.sh`, `relock.sh`,
-`release.sh`); they need no network, and CI runs them with none.
+`release.sh`, `archives.sh`); they need no network, and CI runs them with none.
 
 ## Run the daemon against the mock platform
 
@@ -115,6 +115,12 @@ after a lock names a new archive, and after CI's host dropped its copy (a pull r
 saves copies of its own, which the trunk does not see). The fetching step has a long limit; a job
 that failed there has not judged the commit and is run again (`gh run rerun --failed`) when the host
 answers. The test VM's image (`tests/vm/image.sh`) still reads OpenWrt's feeds of the day.
+
+Since a run takes its archives from CI's copies, it no longer shows that OpenWrt still serves them.
+The workflow `archives` does, once a week and when started by hand: `openwrt/check-archives.sh` reads
+OpenWrt's `sha256sums` beside each archive of the lock and fails, naming the archive, unless that
+list names the file with the lock's hash. It downloads no archive. A red run of it says that
+OpenWrt's list no longer agrees with the lock, or could not be read; it says nothing about a commit.
 
 ## The OpenWrt virtual machine
 

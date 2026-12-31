@@ -291,3 +291,7 @@ after the block fails the job when that host still answers. So every package is 
 out of reach, from the input store. The test VM's image (`tests/vm/image.sh`) is the one build that
 still reads OpenWrt's feed of the day.
 
+That OpenWrt still serves each build archive, which the runs then no longer show, is read by the
+workflow `archives`, weekly and by hand: `openwrt/check-archives.sh` reads OpenWrt's `sha256sums`
+beside each archive of the lock and fails unless the list names the file with the lock's hash.
+

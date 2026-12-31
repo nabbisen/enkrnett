@@ -1,0 +1,24 @@
+name: archives
+
+# Once a week: OpenWrt still serves each Image Builder and SDK archive of the lock (RFC 018 §1.9).
+# The other workflows take these from CI's own copies, each used only with the lock's hash, so their
+# runs no longer show it. This reads OpenWrt's list of hashes beside each archive and downloads no
+# archive.
+
+on:
+  schedule:
+    - cron: "41 4 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archives:
+    name: "OpenWrt still serves each build archive of the lock"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: OpenWrt's lists name each archive with the lock's hash
+        run: openwrt/check-archives.sh
