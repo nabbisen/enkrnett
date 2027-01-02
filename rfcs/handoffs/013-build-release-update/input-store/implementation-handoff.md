@@ -610,6 +610,9 @@ is still where the document says. The report gives the time it takes.
 
 ### Step 6 — What CI keeps between runs, and what it keeps of a build
 
+**Built, on the trunk at `f22a286`, and accepted as built on 2027-01-02.** One addition follows it,
+step 6a.
+
 Written 2027-01-01 on the owner's decisions D-29 and D-30 (RFC 018 §1.9; ENK-BUILD-008 changed,
 ENK-BUILD-017 new). It is also the repair of the trunk, which is red at `c4681dc` only where a job
 reads from OpenWrt.
@@ -663,6 +666,34 @@ a pull request for `ci` and `vm` started by hand on it; both green on one commit
 moves there in one push, without a merge commit. The caches a pull request's run saves are its
 own, so the first run on `main` reads OpenWrt once more: that is expected. The report says how
 long each fetching step took in both.
+
+### Step 6a — CI's copies are looked after
+
+Written 2027-01-02, after step 6 was read on the trunk. An addition inside D-30; no requirement
+changes (RFC 018 §1.9, the row *Looked after*).
+
+**Why.** Two things the host of CI does with a cache, both from its documentation. It removes an
+entry that was "not accessed in over 7 days": after a week without a push all five copies are gone,
+nothing says so, and the next commit's run reads 795 MB from OpenWrt, which on 2027-01-01 still ran
+two of six such reads out of their 90 minutes. And it writes no key twice: a copy whose bytes went
+wrong would be fetched over in every run, for ever, without a word (the team's finding). Both put
+back, for one commit or for all, what D-30 took away.
+
+| # | What |
+|---|---|
+| 1 | The workflow `archives` runs every third day, and when started by hand. One run that did not start then still leaves six days |
+| 2 | A second job in it looks after CI's copies: of every build archive the lock names, with no target and no hash written into the workflow (suggested: a first job prints them from the lock, and a matrix runs one job for each archive) |
+| 3 | For each archive the copy is restored by its key, as in the other workflows. When none comes back, the archive is fetched from OpenWrt through the same function, and saved directly after |
+| 4 | A copy that comes back with other bytes than its key says fails that archive's job, naming the key and the command that deletes it. It is not fetched over there: the wrong copy would stay. One command decides it, and has tests with the stand-in, each made to fail once: a copy with the hash passes, one with other bytes fails and names the key, no copy passes |
+| 5 | The fetching step of this job has 240 minutes: the largest archive at 20 KB/s. No commit waits for it, so it may be slow |
+| 6 | The reading of OpenWrt's lists stays a job of its own, unchanged, on the same schedule. Each job is named for what it shows: that OpenWrt's lists name each archive with the lock's hash; that CI holds each archive with the lock's hash. "Still serves", the name of today, says more than a list shows |
+| 7 | No permission beyond `contents: read`. `ci` and `vm` are not changed: a wrong copy is still fetched over there, so that a commit's run is not red for it |
+| 8 | Documents in the same commit: `building-and-testing.md` (what looks after the copies; what a red of each job means and what to do; that the host switches a schedule off after 60 days without activity in the repository, after which the copies go and the next run reads them again) and `design/build.md` |
+
+**To the trunk.** The trunk is green and holds the copies, so a branch's run can take them. On a
+branch: `archives` started by hand there, green, every copy restored, nothing fetched and nothing
+saved; `ci` green by a pull request. Then one push. The report gives the host's list of caches
+after a run by hand on the trunk: the same five keys, each with that run's time as its last access.
 
 ## 3. Documents
 

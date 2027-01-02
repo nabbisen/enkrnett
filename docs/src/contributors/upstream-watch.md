@@ -13,7 +13,7 @@ trigger, the release cycle of `ROADMAP.md` says what follows.
 | Source | What to look for | Concerns |
 |---|---|---|
 | The download tree of the locked release: whether every file a lock names is still there with the same bytes | A changed or missing file. The tree of a release is not fixed: see the record of 2026-12-28 | The project's own copy of the locked files (ENK-BUILD-008) |
-| OpenWrt's list of hashes (`sha256sums`) in the directory of every Image Builder and SDK archive the lock names, read once a week by a workflow | A file that is no longer listed, or is listed with another hash. CI keeps these archives between runs, so a run does not show it (RFC 018 §1.9, D-30) | The lock; the offline place of the input store |
+| OpenWrt's list of hashes (`sha256sums`) in the directory of every Image Builder and SDK archive the lock names, read on a schedule by a workflow | A file that is no longer listed, or is listed with another hash. CI keeps these archives between runs, so a run does not show it (RFC 018 §1.9, D-30) | The lock; the offline place of the input store |
 | OpenWrt release notes of the baseline's series, and the `openwrt-announce` list | A new point release; a change of the support policy; the first release candidate of the next major release | The lock (`openwrt/lock/`); the baseline policy (chapter 5 §5.3) |
 | GitHub Security Advisories of `openwrt/openwrt` | An advisory on a component the image contains. The image's components are the package locks, `openwrt/lock/packages/*.json` | A patch release |
 | The history of `wifi-scripts` on the baseline's branch (`ap.uc`, `hostapd.uc`) | A change near the carried patch; whether the upstream fix has arrived | `openwrt/patches/`: the patch's removal condition |
@@ -46,6 +46,21 @@ that something was reported, and reading it is still done here.
 ## 4. Record
 
 Newest first. An entry says what was read, what was found, and what fired.
+
+### 2027-01-02 — the first reads with CI's copies, and what a quiet week would do
+
+**Read.** The runs of `ci`, `vm` and `archives` that brought CI's copies of the build archives to
+the trunk (`f22a286`), on the branch and on the trunk, 2026-12-31 to 2027-01-02; the host's lists of
+caches and artifacts; GitHub's documentation of caches and of scheduled workflows; one request
+for the first byte of each archive from the maintainer's workstation on 2027-01-02.
+
+| # | Found | Means | Fires |
+|---|---|---|---|
+| 1 | Six times a step read its archives from OpenWrt with nothing kept yet, with 90 minutes each: 44, 66, 75 and 89 minutes, and two ran out (2026-12-31 on the branch, two Image Builders of 234 MB; 2027-01-01 on the trunk, in `vm`, the x86-64 SDK at 191 of 285 MB after 27 continuations). Every archive that had arrived was kept, so each run after it was short (2.5 and 21 minutes). In the second runs on the trunk every such step took under a second and read nothing from OpenWrt | On some hours the host gives a runner under 40 KB/s. 90 minutes carry the largest archive only above 53 KB/s. With CI's copies that matters at a lock that names new archives, and when the host of CI has dropped a copy | No change of the limit on two days' figures. Looked at again with the move of the baseline (package `005 / baseline-25-12-7`), on that day's speed |
+| 2 | GitHub removes a cache entry "not accessed in over 7 days" | After a week without a push all five copies are gone, nothing says so, and the next commit's run reads 795 MB from OpenWrt: row 1 again, on a commit with nothing wrong in it | Package `013 / input-store`, step 6a: a scheduled run takes each copy every third day |
+| 3 | "You cannot change the contents of an existing cache" (the same documentation). A copy whose bytes went wrong is fetched over in the run and cannot be saved again under its key | Every run would read OpenWrt from then on, in silence. Found by the development team | Step 6a: the scheduled run fails on such a copy and names the key to delete |
+| 4 | Asked for the first byte of each archive, the host answered four in 6 seconds and one not within 40; that one answered at the second asking, from no cache of the host's network | To ask OpenWrt directly whether it serves a file is as slow and uneven as to fetch it | The scheduled reading stays with OpenWrt's list of hashes beside each archive. RFC 018 §1.9 now says what that shows, and that it does not fetch the file |
+| 5 | The old workflows' artifacts that hand a file from one job to the next are still kept for their 90 days: 34 with the project's own package, 38 with the built UI | ENK-BUILD-017 keeps such a file one day; these are from before it | The owner's to decide (deleting cannot be undone); otherwise the last is gone on 2027-03-31 |
 
 ### 2027-01-01 — what the slow host cost, and what CI had been handing out
 

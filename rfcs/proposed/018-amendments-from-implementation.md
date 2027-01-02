@@ -232,9 +232,10 @@ sets beside them, the Rust toolchain, the crates and the UI's packages.
 | Used | Only when its bytes still have that hash. A copy that has not is fetched again from OpenWrt |
 | Never kept | A package, and anything unpacked. That the store answers for the packages is what every run proves, and a kept package is what hid the hole of 2026-12 |
 | A run reads OpenWrt | Only for an archive CI holds no copy of: the first run after a lock names a new one, which is the proof ENK-BUILD-014 asks of that commit, or after CI's host dropped its copy |
+| Looked after | CI's host drops a copy that no run took for more than seven days, and writes no key twice. So a scheduled run, more often than that, takes each copy, fetches one that is gone, and fails on one whose bytes have not its hash, naming it. A quiet week then does not leave the next commit to read 795 MB from OpenWrt, and a wrong copy is not fetched over in silence for ever |
 | Who can read the copies | Whoever can open a pull request. They are OpenWrt's public files, and nothing of the project's |
 | Who can write one the trunk reads | Only a run on the trunk. And a copy is never trusted: the hash is checked on every use |
-| What the runs no longer show | That OpenWrt still serves each archive. A weekly reading shows it instead: OpenWrt's own list of hashes for the archive's directory names the file with the lock's hash |
+| What the runs no longer show | That OpenWrt still has each archive. A scheduled reading stands in for it: OpenWrt's own list of hashes beside the archive names the file with the lock's hash. That shows the directory stands and the file is unchanged by OpenWrt's own account. It does not fetch the file: asked for one byte of an archive, the host was as slow and uneven as for the whole (2027-01-02) |
 
 Nothing else of the line above moves. The archives are in no public store and are published
 nowhere; a copy in CI is a working copy at the project's service provider. A build outside CI
@@ -349,8 +350,8 @@ none before it has the lock's SHA-256. No build shall read a package feed. CI sh
 copy of a package between runs. It may keep the Image Builder and SDK archives that the lock
 names, each under its SHA-256, and shall use one only when its bytes have that hash.*
 *Verification:* CI: the build jobs bring the archives into place, then run with OpenWrt's
-download host unreachable, and fail when it answers; once a week, a reading of OpenWrt's list of
-hashes for every archive of the lock.
+download host unreachable, and fail when it answers; on a schedule, a reading of OpenWrt's list of
+hashes for every archive of the lock, and of CI's copies.
 
 **ENK-BUILD-012 (changed).** *Every release shall publish, beside the images: the lock, the
 hashes, the signatures, and a document that says where the source of every program in the

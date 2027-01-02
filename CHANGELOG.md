@@ -41,7 +41,7 @@ Towards 0.3.1, *Maintenance* (ROADMAP). No code has changed since 0.3.0.
   2027-01-01. CI keeps the record of a build and no file whose hash the record lists (owner,
   2027-01-01; RFC 018 §1.9, ENK-BUILD-017). The hashes of the 0.3.0 build are in its release notes.
 - CI keeps OpenWrt's Image Builder and SDK archives between runs, each under its SHA-256 and used
-  only with that hash; it keeps no package. A weekly reading shows that OpenWrt still lists them
+  only with that hash; it keeps no package. A scheduled reading shows that OpenWrt still lists them
   (owner, 2027-01-01; RFC 018 §1.9, ENK-BUILD-008).
 
 ## 0.3.0 (2026-11-27)
